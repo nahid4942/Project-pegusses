@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>People Counter · peguses</title>
+  <link rel="stylesheet" href="peguses.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="logo" href="index.html">peguses</a>
+      <nav class="nav">
+        <a href="people.html" class="active">People counter</a>
+        <a href="signs.html">Hand signs</a>
+      </nav>
+    </div>
+    <span id="status" class="status">Idle — start a camera or load a video</span>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="view" width="960" height="540"></canvas>
+        <div id="hint" class="hint">Start the camera, then click: door point 1 → door point 2 → a point inside the room</div>
+      </div>
+      <video id="video" playsinline muted></video>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat in"><span class="label">IN</span><span id="countIn" class="value">0</span></div>
+        <div class="stat out"><span class="label">OUT</span><span id="countOut" class="value">0</span></div>
+        <div class="stat room"><span class="label">IN ROOM</span><span id="countRoom" class="value">0</span></div>
+        <div class="stat"><span class="label">SURFACE ACTIVITY</span><span id="activity" class="value">0%</span></div>
+        <div class="stat"><span class="label">PEOPLE IN ZONE</span><span id="countZone" class="value">—</span></div>
+        <div class="stat wide"><span class="label">ACTIVE AREA</span><span id="activeArea" class="value">—</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="cameraSelect"></select>
+        <div class="row">
+          <button id="startCam" class="primary">Start camera</button>
+          <label class="btn">Load video<input id="fileInput" type="file" accept="video/*" hidden></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Door line</h2>
+        <div class="row">
+          <button id="redrawLine">Redraw line</button>
+          <button id="resetCounts">Reset counts</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Floor surface</h2>
+        <div class="row">
+          <button id="drawSurface">Draw surface (4 points)</button>
+          <button id="clearSurface">Clear</button>
+        </div>
+        <div class="row dims">
+          <label>Width (m)<input id="surfW" type="number" min="0.5" step="0.1" value="4"></label>
+          <label>Depth (m)<input id="surfD" type="number" min="0.5" step="0.1" value="3"></label>
+        </div>
+        <label class="check"><input id="ignoreOutside" type="checkbox"> Ignore motion outside surface</label>
+        <p id="areaInfo" class="note"></p>
+      </div>
+
+      <div class="card">
+        <h2>Floor map (top-down)</h2>
+        <canvas id="floorMap" width="300" height="225"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Detection</h2>
+        <label class="slider">Motion threshold <output id="thrOut">25</output>
+          <input id="thr" type="range" min="10" max="60" value="25">
+        </label>
+        <label class="slider">Min person size <output id="minOut">140</output>
+          <input id="minArea" type="range" min="40" max="600" value="140">
+        </label>
+        <label class="check"><input id="showHeat" type="checkbox" checked> Movement heatmap</label>
+        <label class="check"><input id="showMask" type="checkbox"> Show motion mask</label>
+        <label class="check"><input id="mirror" type="checkbox"> Mirror image</label>
+        <button id="resetHeat">Clear heatmap</button>
+      </div>
+
+      <div class="card">
+        <h2>Events <button id="exportCsv" class="small">Export CSV</button></h2>
+        <ul id="log" class="log"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <script src="people.js"></script>
+</body>
+</html>

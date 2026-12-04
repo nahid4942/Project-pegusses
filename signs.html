@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hand Signs · peguses</title>
+  <link rel="stylesheet" href="peguses.css">
+  <link rel="stylesheet" href="signs.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="logo" href="index.html">peguses</a>
+      <nav class="nav">
+        <a href="people.html">People counter</a>
+        <a href="signs.html" class="active">Hand signs</a>
+      </nav>
+    </div>
+    <span id="status" class="status">Idle — start the camera</span>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="view" width="960" height="540"></canvas>
+        <div id="hint" class="hint">Click “Start camera”, then hold a sign in front of it. The hand model loads from the internet the first time.</div>
+      </div>
+      <video id="video" playsinline muted></video>
+
+      <div class="typed-card card">
+        <h2>Typed text</h2>
+        <textarea id="typed" rows="3" placeholder="Hold a sign for a moment to type it here…"></textarea>
+        <div class="row">
+          <button id="btnSpace">Space</button>
+          <button id="btnBack">Backspace</button>
+          <button id="btnClear">Clear</button>
+          <button id="btnCopy">Copy</button>
+          <button id="btnSpeak" class="primary">Speak</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="sign-card">
+        <span class="label">CURRENT SIGN</span>
+        <span id="signLabel" class="sign-label">—</span>
+        <span id="signMeta" class="sign-meta">no hand detected</span>
+        <div class="hold"><div id="holdFill" class="hold-fill"></div></div>
+      </div>
+
+      <div class="card">
+        <h2>Camera</h2>
+        <select id="cameraSelect"></select>
+        <button id="btnCamera" class="primary">Start camera</button>
+      </div>
+
+      <div class="card">
+        <h2>Reading</h2>
+        <label class="field">Mode
+          <select id="mode">
+            <option value="auto">Auto — my signs, then built-in</option>
+            <option value="rules">Built-in gestures only</option>
+            <option value="trained">My trained signs only</option>
+          </select>
+        </label>
+        <label class="field">Hands
+          <select id="hands">
+            <option value="1">1 hand (types from it)</option>
+            <option value="2">2 hands (types from the first)</option>
+          </select>
+        </label>
+        <label class="slider">Hold to type <output id="holdOut">1.0</output> s
+          <input id="hold" type="range" min="0.4" max="2.5" step="0.1" value="1.0">
+        </label>
+        <label class="check"><input id="showLandmarks" type="checkbox" checked> Show hand skeleton</label>
+        <label class="check"><input id="mirror" type="checkbox" checked> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <h2>Train your own signs</h2>
+        <p class="note">Type a name (a letter like A, or a word like HELLO), press Record, then hold the sign through the countdown and move your hand slightly while it captures.</p>
+        <input id="trainLabel" type="text" maxlength="24" placeholder="Sign name, e.g. A">
+        <label class="check"><input id="trainReplace" type="checkbox"> Replace existing samples of this sign</label>
+        <div class="row">
+          <button id="btnRecord" class="primary">Record</button>
+          <button id="btnCancel">Cancel</button>
+        </div>
+        <p id="trainStatus" class="note"></p>
+        <ul id="signList" class="sign-list"></ul>
+        <div class="row">
+          <button id="btnExport">Export</button>
+          <label class="btn">Import<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
+          <button id="btnClearAll">Delete all</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Built-in gestures</h2>
+        <p id="gestureList" class="note"></p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="signs-core.js"></script>
+  <script src="signs.js"></script>
+</body>
+</html>

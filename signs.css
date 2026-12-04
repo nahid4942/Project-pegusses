@@ -1,0 +1,69 @@
+/* Hand signs page — builds on peguses.css */
+
+.stage > .typed-card { margin-top: 12px; }
+
+textarea {
+  width: 100%;
+  resize: vertical;
+  background: #11171d;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: 1.1rem/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+textarea:focus, input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+input[type="text"] {
+  width: 100%;
+  background: #2a3541;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+
+.sign-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sign-card .label { font-size: 0.7rem; letter-spacing: 0.06em; color: var(--muted); }
+.sign-label {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--in);
+  min-height: 2.5rem;
+  overflow-wrap: anywhere;
+}
+.sign-label.none { color: var(--muted); }
+.sign-meta { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.hold { height: 8px; background: #11171d; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+.hold-fill { height: 100%; width: 0; background: var(--in); transition: width 0.08s linear; }
+.hold-fill.done { background: var(--accent); }
+
+.sign-list { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; font-size: 0.85rem; }
+.sign-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.sign-list li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sign-list li b { color: var(--text); }
+.sign-list li.empty { color: var(--muted); border: none; }
+.sign-list button { padding: 2px 8px; font-size: 0.75rem; }
+
+#trainStatus.recording { color: var(--out); }
+#trainStatus.ok { color: var(--in); }
+#trainStatus.error { color: var(--out); }
