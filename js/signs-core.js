@@ -199,7 +199,7 @@
   }
 
   // -------------------------------------------------------- smoothing, typing
-  /** Majority vote over the last n frames so one bad frame can't flip the label. */
+  /** Majority vote over the last n frames so one bad frame can’t flip the label. */
   class Smoother {
     constructor(n = 7, minShare = 0.6) { this.n = n; this.minShare = minShare; this.buf = []; }
     update(label) {
@@ -217,7 +217,7 @@
   }
 
   /** Hold a sign for `hold` seconds to type it. To type the same sign again, drop your hand
-   *  or change sign first. Brief dropouts (< releaseAfter seconds) don't count as a release. */
+   *  or change sign first. Brief dropouts (< releaseAfter seconds) don’t count as a release. */
   class SignReader {
     constructor(hold = 1.0, releaseAfter = 0.4) {
       this.hold = Math.max(hold, 1e-3); this.releaseAfter = releaseAfter;

@@ -15,7 +15,7 @@
   const SAMPLES = 80;         // samples captured per recording
   const STORAGE_KEY = 'peguses-signs-dataset';
 
-  const video = $('video'), canvas = $('view'), ctx = canvas.getContext('2d');
+  const video = $('sg-video'), canvas = $('sg-view'), ctx = canvas.getContext('2d');
 
   let tracker = null, trackerLoading = false;
   let stream = null, running = false;
@@ -107,7 +107,7 @@
       tracker = await createTracker(+$('hands').value);
       setStatus('Running');
     } catch (e) {
-      setStatus('Could not load the hand model (it needs an internet connection): ' + e.message, true);
+      setStatus('Hand tracking could not load: ' + e.message + '. Hosted pages can’t download the hand model, so use the downloadable version for this module.', true);
     } finally { trackerLoading = false; }
   }
 
@@ -115,7 +115,7 @@
   async function listCameras() {
     try {
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-      const sel = $('cameraSelect');
+      const sel = $('sg-cameraSelect');
       const current = sel.value;
       sel.innerHTML = '';
       devs.forEach((d, i) => {
@@ -134,7 +134,7 @@
     running = false; hands = []; primary = null; lastResults = []; lastProg = 0;
     rec = null; lastVideoTime = -1;
     $('btnCamera').textContent = 'Start camera';
-    $('hint').classList.remove('hidden');
+    $('sg-hint').classList.remove('hidden');
     setStatus('Camera stopped');
   }
 
@@ -144,7 +144,7 @@
       return;
     }
     try {
-      const id = $('cameraSelect').value;
+      const id = $('sg-cameraSelect').value;
       stream = await navigator.mediaDevices.getUserMedia({
         video: { deviceId: id ? { exact: id } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
@@ -154,7 +154,7 @@
       await listCameras();
       running = true;
       $('btnCamera').textContent = 'Stop camera';
-      $('hint').classList.add('hidden');
+      $('sg-hint').classList.add('hidden');
       setStatus('Camera running');
       ensureTracker();
     } catch (e) {
@@ -208,7 +208,7 @@
   function drawFrame() {
     const w = canvas.width, h = canvas.height;
     ctx.save();
-    if ($('mirror').checked) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    if ($('sg-mirror').checked) { ctx.translate(w, 0); ctx.scale(-1, 1); }
     ctx.drawImage(video, 0, 0, w, h);
     ctx.restore();
   }
@@ -223,7 +223,7 @@
   }
 
   function drawHands(results) {
-    const w = canvas.width, h = canvas.height, mir = $('mirror').checked;
+    const w = canvas.width, h = canvas.height, mir = $('sg-mirror').checked;
     const X = x => (mir ? 1 - x : x) * w, Y = y => y * h;
     for (const r of results) {
       const p = r.hand.pts;
@@ -344,10 +344,7 @@
 
   $('btnExport').onclick = () => {
     if (!knn.size) { setTrainStatus('Nothing to export yet.', 'error'); return; }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(knn.toJSON())], { type: 'application/json' }));
-    a.download = 'signs_dataset.json';
-    a.click();
+    window.PegusesShare.show('Trained signs (JSON)', JSON.stringify(knn.toJSON()));
   };
   $('fileImport').onchange = async e => {
     const file = e.target.files[0];
@@ -361,8 +358,17 @@
   };
   $('btnClearAll').onclick = () => {
     if (!knn.size) return;
-    if (window.confirm('Delete all trained signs from this browser?')) { knn.clear(); saveDataset(); renderSignList(); }
+    const bt = $('btnClearAll');
+    if (bt.dataset.arm !== '1') {
+      bt.dataset.arm = '1'; bt.textContent = 'Click again to confirm';
+      setTimeout(() => { bt.dataset.arm = ''; bt.textContent = 'Delete all'; }, 3000);
+      return;
+    }
+    bt.dataset.arm = ''; bt.textContent = 'Delete all';
+    knn.clear(); saveDataset(); renderSignList();
   };
+
+  window.addEventListener('peguses:leave', e => { if (e.detail === 'signs' && stream) stopCamera(); });
 
   // -------------------------------------------------------------------- start
   $('gestureList').textContent = S.GESTURE_NAMES.join(' · ');

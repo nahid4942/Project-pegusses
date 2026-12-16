@@ -1,32 +1,427 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>peguses</title>
-  <link rel="stylesheet" href="peguses.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>peguses</title>
+<link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="logo">peguses</span></div>
-  </header>
-
-  <main class="hub">
+<header class="topbar">
+  <div class="brand">
+    <a class="logo" href="#home">peguses</a>
+    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a></nav>
+  </div>
+  <span id="status" class="status"></span>
+</header>
+<section id="view-home"><main class="hub">
     <h1>Computer vision tools that run in your browser</h1>
     <p class="lead">Pick a module. Your camera video is processed on your own device and is never uploaded.</p>
 
     <div class="modules">
-      <a class="module" href="people.html">
+      <a class="module" href="#people">
         <h2>People counter</h2>
-        <p>Count people entering and leaving a room from an angled camera. Draw a door line and a floor surface, and see a heatmap and a top-down floor map.</p>
+        <p>Count people entering and leaving a room from an angled camera. Draw a door line and a floor surface, and see a heatmap and a top-down floor map. Optionally track heads and eyes to count who looks at a poster or product.</p>
         <span class="go">Open →</span>
       </a>
-      <a class="module" href="signs.html">
+      <a class="module" href="#bags">
+        <h2>Bag counter</h2>
+        <p>Count bags on a conveyor belt or processing line from a camera or a recorded clip. Draw a counting line, set a batch target with an alert, and see the rate per minute and a count log.</p>
+        <span class="go">Open →</span>
+      </a>
+      <a class="module" href="#signs">
         <h2>Hand signs</h2>
         <p>Read hand signs through your camera. Built-in gestures work immediately, and you can train your own signs, such as ASL letters, and type with them.</p>
         <span class="go">Open →</span>
       </a>
+      <a class="module" href="#emotions">
+        <h2>Emotion recognition</h2>
+        <p>Read facial expressions live: happy, surprised, sad, angry, fearful, disgusted or neutral, with intensity bars, a timeline and per-session totals.</p>
+        <span class="go">Open →</span>
+      </a>
     </div>
-  </main>
+  </main></section>
+<section id="view-people" hidden><main class="layout dash">
+    <aside class="feed" id="feed"><div class="feed-head"><b>Event feed</b><span id="feedClock"></span></div></aside>
+    <section class="stage">
+      <div class="evt-head"><span class="evt-ico">◉</span><h2 id="evtTitle">Live monitoring — no events yet</h2></div>
+      <div class="info-strip">
+        <div><span>LAST EVENT</span><b id="i-event">—</b></div>
+        <div><span>COUNT</span><b id="i-count">—</b></div>
+        <div><span>TIME</span><b id="i-time">—</b></div>
+        <div><span>STATUS</span><b id="i-status">—</b></div>
+      </div>
+      <div class="canvas-wrap">
+        <span class="tag">LIVE</span><span id="camStamp" class="stamp"></span>
+        <canvas id="view" width="960" height="540"></canvas>
+        <div id="hint" class="hint">Start the camera, then click: door point 1 → door point 2 → a point inside the room</div>
+      </div>
+      <video id="video" playsinline muted></video>
+      <div class="lower" id="lower">
+        <div class="card"><h2>Other modules</h2><div class="thumbs"><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a></div></div>
+      </div>
+      <div class="actions"><button id="actReset">Reset counts</button><button id="actExport" class="primary">Export events</button></div>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat in"><span class="label">IN</span><span id="countIn" class="value">0</span></div>
+        <div class="stat out"><span class="label">OUT</span><span id="countOut" class="value">0</span></div>
+        <div class="stat room"><span class="label">IN ROOM</span><span id="countRoom" class="value">0</span></div>
+        <div class="stat"><span class="label">SURFACE ACTIVITY</span><span id="activity" class="value">0%</span></div>
+        <div class="stat"><span class="label">PEOPLE IN ZONE</span><span id="countZone" class="value">—</span></div>
+        <div class="stat wide"><span class="label">ACTIVE AREA</span><span id="activeArea" class="value">—</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="cameraSelect"></select>
+        <div class="row">
+          <button id="startCam" class="primary">Start camera</button>
+          <label class="btn">Load video<input id="fileInput" type="file" accept="video/*" hidden></label>
+        </div>
+      </div>
+
+      <div class="card" id="videoCard" hidden>
+        <h2>Video analysis <output id="vc-time" style="text-transform:none;letter-spacing:0">0:00 / 0:00</output></h2>
+        <input id="vc-seek" type="range" min="0" max="1000" value="0">
+        <div class="row">
+          <button id="vc-play" class="primary">Pause</button>
+          <button id="vc-restart">Restart &amp; reset</button>
+        </div>
+        <label class="field">Playback speed
+          <select id="vc-speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <label class="check"><input id="vc-loop" type="checkbox"> Loop video</label>
+        <label class="field">Analysis rate
+          <select id="vc-rate">
+            <option value="30">Every frame (~30 per second)</option>
+            <option value="15">15 per second</option>
+            <option value="10">10 per second</option>
+          </select>
+        </label>
+        <button id="vc-analyze">Analyze whole video</button>
+        <div class="hold"><div id="vc-prog" class="hold-fill"></div></div>
+        <p class="note">Pause the video, draw the door line, then press Analyze. It steps through the whole video as fast as your device allows, without waiting in real time, and ends with the final IN / OUT count. Playback at 2× or 4× skips frames, so use Analyze for accurate counts.</p>
+      </div>
+
+      <div class="card">
+        <h2>Door line</h2>
+        <div class="row">
+          <button id="redrawLine">Redraw line</button>
+          <button id="resetCounts">Reset counts</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Floor surface</h2>
+        <div class="row">
+          <button id="drawSurface">Draw surface (4 points)</button>
+          <button id="clearSurface">Clear</button>
+        </div>
+        <div class="row dims">
+          <label>Width (m)<input id="surfW" type="number" min="0.5" step="0.1" value="4"></label>
+          <label>Depth (m)<input id="surfD" type="number" min="0.5" step="0.1" value="3"></label>
+        </div>
+        <label class="check"><input id="ignoreOutside" type="checkbox"> Ignore motion outside surface</label>
+        <p id="areaInfo" class="note"></p>
+      </div>
+
+      <div class="card">
+        <h2>Floor map (top-down)</h2>
+        <canvas id="floorMap" width="300" height="225"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Detection</h2>
+        <label class="slider">Motion threshold <output id="thrOut">25</output>
+          <input id="thr" type="range" min="10" max="60" value="25">
+        </label>
+        <label class="slider">Min person size <output id="minOut">140</output>
+          <input id="minArea" type="range" min="40" max="600" value="140">
+        </label>
+        <label class="check"><input id="showHeat" type="checkbox" checked> Movement heatmap</label>
+        <label class="check"><input id="showMask" type="checkbox"> Show motion mask</label>
+        <label class="check"><input id="mirror" type="checkbox"> Mirror image</label>
+        <button id="resetHeat">Clear heatmap</button>
+      </div>
+
+      <div class="card">
+        <h2>Poster attention</h2>
+        <label class="check"><input id="at-on" type="checkbox"> Track heads &amp; eyes (poster views)</label>
+        <p class="note">A customer counts as a viewer when their head and eyes point at a poster for the minimum look time. Uses a face model, which hosted pages may block.</p>
+        <div class="stats">
+          <div class="stat in"><span class="label">VIEWERS</span><span id="at-viewers" class="value">0</span></div>
+          <div class="stat"><span class="label">PASSERS-BY</span><span id="at-passers" class="value">0</span></div>
+          <div class="stat room"><span class="label">ATTENTION RATE</span><span id="at-rate" class="value">0%</span></div>
+          <div class="stat"><span class="label">AVG LOOK TIME</span><span id="at-avg" class="value">0.0s</span></div>
+          <div class="stat"><span class="label">TOTAL VIEWS</span><span id="at-views" class="value">0</span></div>
+          <div class="stat out"><span class="label">LOOKING NOW</span><span id="at-now" class="value">0</span></div>
+        </div>
+        <ul id="at-posters" class="log"></ul>
+        <div class="row">
+          <button id="at-draw">Draw viewing area</button>
+          <button id="at-clear">Clear area</button>
+        </div>
+
+        <label class="field">Poster
+          <select id="at-poster"></select>
+        </label>
+        <input id="at-name" type="text" maxlength="30" placeholder="Poster name">
+        <div class="row">
+          <button id="at-add">Add poster</button>
+          <button id="at-remove">Remove poster</button>
+        </div>
+        <label class="field">Direction of this poster
+          <select id="at-dir">
+            <option value="camera">At the camera (camera sits at the poster)</option>
+            <option value="calib">Calibrated (I looked at it)</option>
+          </select>
+        </label>
+        <button id="at-calib">Calibrate: look at this poster</button>
+
+        <label class="field">Counts as looking
+          <select id="at-what">
+            <option value="both">Head + eyes</option>
+            <option value="head">Head only</option>
+            <option value="eyes">Eyes only</option>
+          </select>
+        </label>
+        <label class="slider">Head tolerance <output id="at-headOut">25</output>°
+          <input id="at-head" type="range" min="10" max="50" value="25">
+        </label>
+        <label class="slider">Eye tolerance <output id="at-eyeOut">0.30</output>
+          <input id="at-eye" type="range" min="10" max="60" value="30">
+        </label>
+        <label class="slider">Minimum look time <output id="at-minOut">1.0</output> s
+          <input id="at-min" type="range" min="3" max="50" value="10">
+        </label>
+
+        <label class="field">Heatmap
+          <select id="at-heat"></select>
+        </label>
+        <p class="note">The heatmap shows where in the frame people stood while they looked (red = longest). Compare it with &ldquo;pass without looking&rdquo; to see which spots lose attention.</p>
+
+        <p id="at-status" class="note">Draw a viewing area where customers stand, then switch tracking on.</p>
+        <p id="at-readout" class="note"></p>
+        <div class="row">
+          <button id="at-reset">Reset</button>
+          <button id="at-export">Export views</button>
+          <button id="at-exportHeat">Export heatmap</button>
+        </div>
+        <ul id="at-log" class="log"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Events <button id="exportCsv" class="small">Export CSV</button></h2>
+        <ul id="log" class="log"></ul>
+      </div>
+    </aside>
+  </main></section>
+<section id="view-bags" hidden><main class="layout dash two">
+  <aside class="feed">
+    <div class="feed-head"><b>Bag counter</b><span id="bgClock"></span></div>
+    <div class="stats">
+      <div class="stat in"><span class="label">TOTAL</span><span id="bgTotal" class="value">0</span></div>
+      <div class="stat room"><span class="label">BATCH</span><span id="bgBatch" class="value">0</span></div>
+      <div class="stat"><span class="label">PER MIN</span><span id="bgRate" class="value">0</span></div>
+      <div class="stat wide"><span class="label">BATCHES DONE</span><span id="bgDone" class="value">0</span></div>
+      <div class="stat wide"><span class="label">BATCH TARGET</span><span id="bgTargetV" class="value">—</span></div>
+      <div class="stat wide"><span class="label">BACKWARD</span><span id="bgBack" class="value">0</span></div>
+    </div>
+    <div class="card"><h2>Bags per minute</h2><canvas id="bgChart" class="camfloor" width="280" height="90"></canvas></div>
+    <div class="card feed-events"><h2>Count log</h2><ul id="bgLog" class="log"></ul></div>
+  </aside>
+  <section class="stage">
+    <div class="evt-head"><span class="evt-ico">▤</span><h2>Bag counter — conveyor / processing line</h2></div>
+    <div class="info-strip">
+      <div><span>LAST BAG</span><b id="bgLast">—</b></div>
+      <div><span>SOURCE</span><b id="bgSrc">—</b></div>
+      <div><span>STATE</span><b id="bgState">Stopped</b></div>
+    </div>
+    <div class="canvas-wrap">
+      <span id="bgTag" class="tag">OFFLINE</span><span id="bgStamp" class="stamp"></span>
+      <canvas id="bgView" width="960" height="540"></canvas>
+      <div id="bgHint" class="hint">Start the camera or load a video, then click: line point 1 → line point 2 → a point downstream (the side the bags travel to)</div>
+      <div id="bgBanner" class="banner" hidden></div>
+    </div>
+    <div class="lower">
+      <div class="card"><h2>Source</h2>
+        <select id="bgCam"></select>
+        <div class="row"><button id="bgStart" class="primary">Start camera</button><button id="bgStop">Stop</button><label class="btn">Load video<input id="bgFile" type="file" accept="video/*" hidden></label></div>
+        <p class="note">Tip: use “Teach bag” so it recognises your bags by colour; belt patterns and bags that stop no longer matter. Motion mode needs the first 2 seconds to learn the empty scene.</p>
+      </div>
+      <div class="card"><h2>Setup</h2>
+        <label class="field">Detection<select id="bgMethod"><option value="motion">Motion (any moving object)</option><option value="colour">Learned bag colour (works on any belt)</option><option value="both">Learned colour + motion (ignores still objects)</option></select></label>
+        <div class="row"><button id="bgTeach" class="primary">Teach bag</button><button id="bgTeachX">Clear learned</button></div>
+        <div id="bgModels"></div>
+        <label class="check"><input id="bgShow" type="checkbox" checked> Show matched colour</label>
+        <label class="slider">Colour tolerance <output id="bgTolO">30</output><input id="bgTol" type="range" min="10" max="80" value="30"></label>
+        <div class="row"><button id="bgLine">Counting line</button><button id="bgRoi">Belt area</button><button id="bgRoiX">Clear area</button></div>
+        <label class="check"><input id="bgBoth" type="checkbox"> Also count bags moving backward</label>
+        <label class="check"><input id="bgSplit" type="checkbox" checked> Split touching bags (by size)</label>
+        <label class="slider">Sensitivity <output id="bgThrO">25</output><input id="bgThr" type="range" min="8" max="60" value="25"></label>
+        <label class="slider">Min bag size <output id="bgMinO">150</output><input id="bgMin" type="range" min="40" max="800" value="150"></label>
+        <label class="slider">Belt speed <output id="bgSpdO">Medium</output><input id="bgSpd" type="range" min="1" max="3" value="2"></label>
+        <label class="field">Batch target (bags, 0 = off)<input id="bgTarget" type="number" min="0" value="0"></label>
+        <div class="row"><button id="bgReset">Reset counts</button><button id="bgCsv" class="primary">Export log</button></div>
+      </div>
+    </div>
+  </section>
+</main></section>
+<section id="view-signs" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="sg-view" width="960" height="540"></canvas>
+        <div id="sg-hint" class="hint">Click “Start camera”, then hold a sign in front of it. Hand tracking downloads a model, which hosted pages may block.</div>
+      </div>
+      <video id="sg-video" playsinline muted></video>
+
+      <div class="typed-card card">
+        <h2>Typed text</h2>
+        <textarea id="typed" rows="3" placeholder="Hold a sign for a moment to type it here…"></textarea>
+        <div class="row">
+          <button id="btnSpace">Space</button>
+          <button id="btnBack">Backspace</button>
+          <button id="btnClear">Clear</button>
+          <button id="btnCopy">Copy</button>
+          <button id="btnSpeak" class="primary">Speak</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="sign-card">
+        <span class="label">CURRENT SIGN</span>
+        <span id="signLabel" class="sign-label">—</span>
+        <span id="signMeta" class="sign-meta">no hand detected</span>
+        <div class="hold"><div id="holdFill" class="hold-fill"></div></div>
+      </div>
+
+      <div class="card">
+        <h2>Camera</h2>
+        <select id="sg-cameraSelect"></select>
+        <button id="btnCamera" class="primary">Start camera</button>
+      </div>
+
+      <div class="card">
+        <h2>Reading</h2>
+        <label class="field">Mode
+          <select id="mode">
+            <option value="auto">Auto — my signs, then built-in</option>
+            <option value="rules">Built-in gestures only</option>
+            <option value="trained">My trained signs only</option>
+          </select>
+        </label>
+        <label class="field">Hands
+          <select id="hands">
+            <option value="1">1 hand (types from it)</option>
+            <option value="2">2 hands (types from the first)</option>
+          </select>
+        </label>
+        <label class="slider">Hold to type <output id="holdOut">1.0</output> s
+          <input id="hold" type="range" min="0.4" max="2.5" step="0.1" value="1.0">
+        </label>
+        <label class="check"><input id="showLandmarks" type="checkbox" checked> Show hand skeleton</label>
+        <label class="check"><input id="sg-mirror" type="checkbox" checked> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <h2>Train your own signs</h2>
+        <p class="note">Type a name (a letter like A, or a word like HELLO), press Record, then hold the sign through the countdown and move your hand slightly while it captures.</p>
+        <input id="trainLabel" type="text" maxlength="24" placeholder="Sign name, e.g. A">
+        <label class="check"><input id="trainReplace" type="checkbox"> Replace existing samples of this sign</label>
+        <div class="row">
+          <button id="btnRecord" class="primary">Record</button>
+          <button id="btnCancel">Cancel</button>
+        </div>
+        <p id="trainStatus" class="note"></p>
+        <ul id="signList" class="sign-list"></ul>
+        <div class="row">
+          <button id="btnExport">Export</button>
+          <label class="btn">Import<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
+          <button id="btnClearAll">Delete all</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Built-in gestures</h2>
+        <p id="gestureList" class="note"></p>
+      </div>
+    </aside>
+  </main></section>
+<section id="view-emotions" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="em-view" width="960" height="540"></canvas>
+        <div id="em-hint" class="hint">Click “Start camera” and face it. Face tracking downloads a model, which hosted pages may block.</div>
+      </div>
+      <video id="em-video" playsinline muted></video>
+    </section>
+
+    <aside class="panel">
+      <div class="emo-card">
+        <span class="label">CURRENT EMOTION</span>
+        <span id="em-label" class="emo-label">—</span>
+        <span id="em-meta" class="emo-meta">no face detected</span>
+      </div>
+
+      <div class="card">
+        <h2>Camera</h2>
+        <select id="em-cameraSelect"></select>
+        <button id="em-btnCamera" class="primary">Start camera</button>
+      </div>
+
+      <div class="card">
+        <h2>Expression levels</h2>
+        <ul id="em-bars" class="emo-bars"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="field">Faces
+          <select id="em-faces">
+            <option value="1">1 face</option>
+            <option value="2">Up to 2 faces</option>
+            <option value="4">Up to 4 faces</option>
+          </select>
+        </label>
+        <label class="slider">Sensitivity <output id="em-sensOut">Medium</output>
+          <input id="em-sens" type="range" min="1" max="5" step="1" value="3">
+        </label>
+        <label class="check"><input id="em-mesh" type="checkbox"> Show face mesh</label>
+        <label class="check"><input id="em-mirror" type="checkbox" checked> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <h2>Session totals <button id="em-btnReset" class="small">Reset</button></h2>
+        <ul id="em-tally" class="emo-bars"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Timeline <button id="em-btnExport" class="small">Export CSV</button></h2>
+        <ul id="em-log" class="log"></ul>
+      </div>
+
+      <div class="card">
+        <p class="note">Expressions are estimated from facial muscle movements, not inner feelings. Results vary with lighting, camera angle and individual faces. Video is processed on your device and never uploaded.</p>
+      </div>
+    </aside>
+  </main></section>
+<div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
+<script src="js/people-counter.js"></script>
+<script src="js/signs-core.js"></script>
+<script src="js/hand-signs.js"></script>
+<script src="js/emotions.js"></script>
+<script src="js/router.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/multi-camera.js"></script>
+<script src="js/people-registry.js"></script>
+<script src="js/bag-counter.js"></script>
 </body>
 </html>
