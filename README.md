@@ -4,6 +4,8 @@
 
 peguses is a small toolkit of camera-based tools that run entirely in your browser with plain HTML, CSS and JavaScript. Video is processed on your device and is never sent to a server.
 
+**Live demo:** https://nahid4942.github.io/Project-pegusses/
+
 The interface is a dark "control-room" dashboard: an event feed on the left, the live view in the centre, and the controls and maps around it.
 
 ## Modules
