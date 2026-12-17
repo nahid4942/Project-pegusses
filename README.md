@@ -64,8 +64,9 @@ Watches an office space with one camera and a microphone and records what each p
 - **Microphone:** room sound level (dBFS), share of energy in the speech band and a simple speech flag. No audio is stored, and sound is not tied to a person.
 - **Recording:** one CSV row per person every 0.5–5 s, with an ISO timestamp, session ID, video time, frame, labels, confidence, position, bounding box, motion features, audio features and, optionally, all 33 body landmarks (126 columns). Downloads as `movement_<session>_part<n>.csv`, with optional auto-download every 5, 15 or 60 minutes so long sessions don't fill memory. The page warns before closing with rows not downloaded.
 - Works on a live camera or a recorded video file (video files have no audio columns). Per-person time in each activity is shown live.
+- **Manual labels:** in the People list, pick the right posture or activity for anyone the rules get wrong. The label holds until you set it back to auto, shows a ✎ on the tag, and is saved in the `posture_manual` and `activity_manual` columns next to the rule labels (blank when not set). A label belongs to a person ID, so it is gone if that person leaves view for more than 1.5 s and comes back with a new ID.
 
-The labels are rule-based, so treat them as **weak labels**: check or correct them before using them as training targets. Tell people in the space that they are being recorded and get their consent.
+The rule labels are **weak labels**: correct them with manual labels, or check them, before using them as training targets. Tell people in the space that they are being recorded and get their consent.
 
 ## Run it locally
 
@@ -157,7 +158,6 @@ tests/
 - Cross-camera person re-identification
 - Optional on-device ML detector for people and bags
 - Save and load camera setups (door line, surface, belt area)
-- Manual labelling of people in the movement monitor, to turn weak labels into ground truth
 - Tie speech to a person (mouth movement)
 - Tests for the people-counter and hand-sign logic
 
