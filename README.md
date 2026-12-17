@@ -1,96 +1,134 @@
 # peguses
 
-**Computer vision in the browser — count people, count bags on a conveyor line, read hand signs and read emotions. No backend, no uploads.**
+**Computer vision that runs in your browser: count people, count bags on a conveyor line, read hand signs and read emotions. No backend, no build step, no uploads.**
 
-peguses is a small toolkit of camera-based tools that run entirely in your browser with plain HTML, CSS and JavaScript. Video is processed on your device and is never sent to a server.
+peguses is a set of camera tools written in plain HTML, CSS and JavaScript. Video is processed on your device and is never sent to a server.
 
 **Live demo:** https://nahid4942.github.io/Project-pegusses/
 
-The interface is a dark "control-room" dashboard: an event feed on the left, the live view in the centre, and the controls and maps around it.
+The interface is a dark "control-room" dashboard: an event feed on the left, the live view in the centre, and the controls around it.
 
 ## Modules
 
-### 1. People counter (`#people`)
-Counts people walking through a doorway or past a line using a camera or a video file.
+| Module | Route | Needs a model download? |
+|---|---|---|
+| People counter | `#people` | No (only for the optional poster-attention feature) |
+| Bag counter | `#bags` | No |
+| Hand signs | `#signs` | Yes, MediaPipe hand landmarker |
+| Emotions | `#emotions` | Yes, MediaPipe face landmarker |
 
-- Background subtraction → blob detection → tracking → door-line crossing → **IN / OUT / IN ROOM** counts
-- **Floor surface**: mark 4 floor corners, enter the real width and depth, and get surface activity %, people in zone and a top-down floor map
-- **Movement heatmap** over the camera view and on the floor map
-- **Poster attention**: estimate who looks at a poster using the MediaPipe face landmarker; export poster views and heatmaps as CSV
-- **Multiple cameras**: add extra camera tiles, each with its own door line, surface and heatmap, merged into **one feed and one set of counters**
-  - *Same door, different angles*: a crossing seen by two cameras within a short window counts once
-  - *Different doors*: all crossings are added together
-- **People registry**: every newly detected person gets an ID, a thumbnail, first / last seen time and a frame range, with a per-camera filter and CSV export
-- Event log and CSV export
+### 1. People counter
+Counts people walking through a doorway or past a line, from a camera or a video file.
 
-### 2. Bag counter (`#bags`)
+- Background subtraction → blob detection → tracking → door-line crossing → **IN / OUT / IN ROOM** counts.
+- **Video analysis:** seek, play speed, loop, and **Analyze whole video**, which steps through every frame as fast as the device allows to give a final count.
+- **Floor surface:** mark 4 floor corners and enter the real width and depth to get surface activity %, people in the zone and a top-down floor map.
+- **Movement heatmap** on the camera view and on the floor map.
+- **Poster attention:** uses the MediaPipe face landmarker to estimate who looks at a poster (head direction, eyes, or both) for a minimum time. Supports several posters, calibration, viewing heatmaps, and CSV export.
+- **Multiple cameras:** add extra camera tiles, each with its own door line, surface and heatmap, merged into **one feed and one set of counters**.
+  - *Same door, different angles:* a crossing seen by two cameras within 2 seconds counts once.
+  - *Different doors:* all crossings are added together.
+- **People registry:** each newly detected person gets an ID, a thumbnail, first and last seen times and a frame range, with a per-camera filter and CSV export.
+- Event log and CSV export. Settings are saved in `localStorage`.
+
+### 2. Bag counter
 Counts bags on a conveyor belt or processing line.
 
-- Counting line with a downstream direction arrow, optional belt area
-- **Teach bag**: click a bag to teach its colour, so belt patterns and bags that stop don't matter (up to 6 colours)
-- Detection modes: motion, learned colour, or learned colour + motion
-- Splits touching bags using a learned typical bag size
-- Batch target with an on-screen banner and beep, bags per minute, per-minute chart, count log, CSV export
+- Counting line with a downstream direction, and an optional belt area.
+- **Teach bag:** click a bag to learn its colour (up to 6 colours), so belt patterns and bags that stop don't matter.
+- Detection modes: motion, learned colour, or learned colour + motion.
+- Splits touching bags using the learned typical bag size; optional counting of bags moving backward.
+- Belt-speed setting, batch target with an on-screen banner and a beep, bags per minute, per-minute chart, count log and CSV export.
 
-### 3. Hand signs (`#signs`)
-Reads hand signs with the MediaPipe hand landmarker.
+### 3. Hand signs
+Reads hand signs with the MediaPipe hand landmarker (1 or 2 hands).
 
-- Built-in gestures (open palm, fist, point, peace, rock, call me, …)
-- Train your own signs in the browser with a k-NN classifier (dataset saved in `localStorage`)
-- Sign reader that types a letter after you hold a sign
-- Dataset format matches the Python version of peguses, so datasets can move between the two
+- **Built-in gestures:** OPEN PALM, FIST, POINT, PEACE, THREE, FOUR, THREE (ASL), L SHAPE, I LOVE YOU, ROCK, CALL ME, PINKY, OK, THUMBS UP, THUMBS DOWN, THUMB.
+- **Train your own signs** (for example ASL letters or words) with a k-nearest-neighbours classifier. The rejection threshold for each sign is set from how consistent its recordings are. The dataset is saved in `localStorage` and can be exported and imported as JSON.
+- **Sign reader:** hold a sign to type it; space, backspace, copy and text-to-speech buttons.
+- Reading modes: your signs first then built-in, built-in only, or trained only.
 
-### 4. Emotions (`#emotions`)
-Scores seven emotions (happy, surprised, sad, angry, fearful, disgusted, neutral) from MediaPipe face-landmarker blendshapes using a rule-based model, with an adjustable sensitivity.
+### 4. Emotions
+Scores seven expressions (happy, surprised, sad, angry, fearful, disgusted, neutral) from MediaPipe face-landmarker blendshapes using a rule-based model.
 
-## Run it
+- Up to 4 faces, adjustable sensitivity, optional face mesh.
+- Live intensity bars, session totals and a timeline with CSV export.
 
-The camera API needs a secure context, so open the project through `localhost` (opening `index.html` directly from the file system may block the camera).
+## Run it locally
+
+The camera API needs a secure context, so serve the folder over `localhost`. Opening `index.html` straight from disk may block the camera.
 
 ```bash
-git clone <your-repo-url>
-cd peguses
-python -m http.server 8000
-# open http://localhost:8000
+git clone https://github.com/nahid4942/Project-pegusses.git
 ```
 
-Any static server works (`npx serve`, VS Code Live Server, …). To publish, host the folder on GitHub Pages or any HTTPS static host.
+```bash
+cd Project-pegusses
+```
 
-The hand-signs, emotions and poster-attention features download the MediaPipe Tasks Vision library from jsDelivr and the model files from Google Cloud Storage, so they need an internet connection the first time. The people counter and the bag counter do not need any model.
+```bash
+python -m http.server 8000
+```
+
+Then open http://localhost:8000. Any static server works (`npx serve`, VS Code Live Server, …).
+
+To publish, host the folder on GitHub Pages or any HTTPS static host. No build step is needed.
+
+**Internet access:** the hand-signs, emotions and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
+
+**Browser:** a recent Chrome, Edge, Firefox or Safari with `getUserMedia` and Canvas 2D. A webcam, or a recorded video file, is required.
 
 ## Project structure
 
 ```
-peguses/
-├── index.html              # markup for all pages
+Project-pegusses/
+├── index.html              # markup for every page (home + 4 modules)
 ├── css/
 │   └── styles.css          # dark dashboard theme and layout
 └── js/
-    ├── people-counter.js   # detector, tracker, line counter, surface, heatmap, poster attention
-    ├── signs-core.js       # hand-sign logic (no DOM, testable in Node)
+    ├── people-counter.js   # Detector, Tracker, LineCounter, Surface + people page, heatmap, poster attention
+    ├── signs-core.js       # hand-sign logic: rules, features, k-NN, sign reader (no DOM)
     ├── hand-signs.js       # hand-sign page: camera, MediaPipe, training, typing
     ├── emotions.js         # emotions page: camera, MediaPipe, scoring
-    ├── router.js           # hash router and CSV / copy sheet
-    ├── dashboard.js        # dashboard layout wiring and live info strip
-    ├── multi-camera.js     # extra cameras and merged feed
+    ├── router.js           # hash router and the CSV / copy sheet
+    ├── dashboard.js        # dashboard clock and live info strip
+    ├── multi-camera.js     # extra cameras and the merged feed
     ├── people-registry.js  # new-person IDs, thumbnails, time frames
     └── bag-counter.js      # conveyor / processing-line bag counter
 ```
 
-Scripts are plain classic scripts loaded in the order shown in `index.html`; later files use classes and functions defined by `people-counter.js`.
+### How the code fits together
+
+- The scripts are classic `<script>` tags, loaded in the order shown in `index.html`. Later files use the global classes from `people-counter.js` (`Detector`, `Tracker`, `LineCounter`, `Surface`).
+- `router.js` shows one `<section id="view-…">` per hash and fires a `peguses:leave` event when you leave a page, so modules can stop their cameras.
+- Modules share small globals: `window.PegusesShare` (the copy/CSV sheet) and `window.PegusesMerge` (the merged multi-camera counters).
+- `people-counter.js` and `signs-core.js` also export their logic for Node, so it can be tested without a browser:
+
+  ```bash
+  node -e "const s = require('./js/signs-core.js'); console.log(s.GESTURE_NAMES)"
+  ```
 
 ## How the counters work
 
-**People:** each frame is downscaled and blurred, compared with a slowly updating background model, cleaned up, and split into connected blobs. A perspective-aware size filter removes noise, a tracker follows each blob, and a crossing of the door line in either direction adds to IN or OUT.
+**People:** each frame is downscaled and blurred, compared with a slowly updating background model, cleaned up and split into connected blobs. A perspective-aware size filter removes noise, a tracker follows each blob, and crossing the door line in either direction adds to IN or OUT.
 
-**Bags:** the same detector and tracker are reused, with the bag's centre as the tracked point. In colour mode a pixel is a bag pixel if its luma and chroma are close to a taught bag colour. A bag is counted once when its track crosses the counting line in the belt direction.
+**Bags:** the same detector and tracker are reused, with the bag's centre as the tracked point. In colour mode a pixel counts as a bag pixel if its luma and chroma are close to a taught colour. A bag is counted once, when its track crosses the counting line in the belt direction.
+
+**Hand signs:** 21 hand landmarks are turned into a feature vector that ignores position, size and handedness. Built-in gestures come from which fingers are extended; trained signs come from k-NN over your recorded samples.
+
+## Privacy
+
+- All processing happens in the browser; no video, image or count is sent anywhere.
+- Saved settings and trained signs stay in your browser's `localStorage`.
+- The only network requests are for the MediaPipe library and model files.
 
 ## Limitations
 
 - These are classical computer-vision methods, not trained deep-learning detectors for people or bags.
 - The people counter works best with a fixed camera and a steady background; crowds and heavy overlap reduce accuracy.
 - Colour-based bag detection can't separate bags from objects of the same colour; use the belt area or colour + motion.
-- Strong lighting changes can shift colours and background; re-teach or adjust sensitivity.
+- Strong lighting changes shift colours and the background; re-teach or adjust the sensitivity.
+- Emotion scores come from facial muscle movements, not inner feelings.
 - Accuracy depends on camera angle and setup. Test with a recorded clip before relying on the numbers.
 
 ## Roadmap ideas
@@ -99,11 +137,12 @@ Scripts are plain classic scripts loaded in the order shown in `index.html`; lat
 - Cross-camera person re-identification
 - Optional on-device ML detector for people and bags
 - Save and load camera setups (door line, surface, belt area)
+- Automated tests for the Node-exported logic
 
 ## Tech
 
-HTML5, CSS, vanilla JavaScript, Canvas 2D, `getUserMedia`, [MediaPipe Tasks Vision](https://developers.google.com/mediapipe) 1.2.3.
+HTML5, CSS, vanilla JavaScript, Canvas 2D, `getUserMedia`, Web Speech API, [MediaPipe Tasks Vision](https://developers.google.com/mediapipe) 1.2.3.
 
 ## Author
 
-Built by **Nahid** — CSE student at BRAC University · [github.com/nahid4942](https://github.com/nahid4942)
+Built by **Nahid**, CSE student at BRAC University · [github.com/nahid4942](https://github.com/nahid4942)
