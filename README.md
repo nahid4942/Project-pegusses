@@ -118,6 +118,7 @@ tests/
 
 ### How the code fits together
 
+- The CSS and script links in `index.html` end in `?v=3`. Raise that number when you publish changes, so browsers load the new files instead of cached ones.
 - The scripts are classic `<script>` tags, loaded in the order shown in `index.html`. Later files use the global classes from `people-counter.js` (`Detector`, `Tracker`, `LineCounter`, `Surface`).
 - `router.js` shows one `<section id="view-…">` per hash and fires a `peguses:leave` event when you leave a page, so modules can stop their cameras.
 - Modules share small globals: `window.PegusesShare` (the copy/CSV sheet) and `window.PegusesMerge` (the merged multi-camera counters).
