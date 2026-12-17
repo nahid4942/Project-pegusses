@@ -4,55 +4,56 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>peguses</title>
+<link rel="preload" href="fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <a class="logo" href="#home">peguses</a>
-    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a></nav>
+    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a></nav>
   </div>
   <span id="status" class="status"></span>
 </header>
 <section id="view-home"><main class="hub">
-    <h1>Computer vision tools that run in your browser</h1>
-    <p class="lead">Pick a module. Your camera video is processed on your own device and is never uploaded.</p>
-
-    <div class="modules">
-      <a class="module" href="#people">
-        <h2>People counter</h2>
-        <p>Count people entering and leaving a room from an angled camera. Draw a door line and a floor surface, and see a heatmap and a top-down floor map. Optionally track heads and eyes to count who looks at a poster or product.</p>
-        <span class="go">Open →</span>
-      </a>
-      <a class="module" href="#bags">
-        <h2>Bag counter</h2>
-        <p>Count bags on a conveyor belt or processing line from a camera or a recorded clip. Draw a counting line, set a batch target with an alert, and see the rate per minute and a count log.</p>
-        <span class="go">Open →</span>
-      </a>
-      <a class="module" href="#signs">
-        <h2>Hand signs</h2>
-        <p>Read hand signs through your camera. Built-in gestures work immediately, and you can train your own signs, such as ASL letters, and type with them.</p>
-        <span class="go">Open →</span>
-      </a>
-      <a class="module" href="#emotions">
-        <h2>Emotion recognition</h2>
-        <p>Read facial expressions live: happy, surprised, sad, angry, fearful, disgusted or neutral, with intensity bars, a timeline and per-session totals.</p>
-        <span class="go">Open →</span>
-      </a>
+    <div class="hero">
+      <div>
+        <h1>Turn a camera into a counter</h1>
+        <p class="lead">Five tools for doorways, conveyor belts, desks, hands and faces. Draw a line or an area on the camera view, and the numbers start.</p>
+        <p class="aside">Video is processed on this device and never uploaded. Every tool exports its data as CSV.</p>
+      </div>
+      <figure class="hero-view">
+        <div class="canvas-wrap"><canvas id="heroScene" width="720" height="420" aria-label="Illustration: dots walk across a door line and are counted in or out" role="img"></canvas></div>
+        <figcaption><span class="in"><b id="heroIn">0</b>in</span><span class="out"><b id="heroOut">0</b>out</span></figcaption>
+      </figure>
     </div>
+
+    <section class="tools" aria-labelledby="toolsTitle">
+      <h2 id="toolsTitle">Tools</h2>
+      <div class="tool-head" aria-hidden="true"><span>Tool</span><span>What it does</span><span>What you get</span><span>Needs</span></div>
+      <ul class="tool-list">
+        <li><a class="tool" href="#people"><b>People counter</b><span>Counts people going in and out through a door line, with a floor heatmap and poster attention.</span><span class="gives">In, out and in-room counts, heatmaps, a people registry</span><span class="needs">Camera or video</span></a></li>
+        <li><a class="tool" href="#bags"><b>Bag counter</b><span>Counts bags crossing a line on a conveyor belt, and learns your bags by colour.</span><span class="gives">Totals, batches, bags per minute</span><span class="needs">Camera or video</span></a></li>
+        <li><a class="tool" href="#movement"><b>Movement monitor</b><span>Tags each person in an office and labels them sitting or standing, and walking, working, writing or idle.</span><span class="gives">Timestamped rows per person for ML training</span><span class="needs">Camera and microphone, model download</span></a></li>
+        <li><a class="tool" href="#signs"><b>Hand signs</b><span>Reads built-in gestures and signs you train yourself, and types with them.</span><span class="gives">Typed text, your sign dataset</span><span class="needs">Camera, model download</span></a></li>
+        <li><a class="tool" href="#emotions"><b>Emotions</b><span>Scores seven facial expressions live, for up to four faces.</span><span class="gives">Expression levels, a timeline</span><span class="needs">Camera, model download</span></a></li>
+      </ul>
+    </section>
+
+    <p class="hub-foot">The model download happens once, from Google's MediaPipe servers, the first time a tool that needs it starts. Source code on <a href="https://github.com/nahid4942/Project-pegusses">GitHub</a>.</p>
   </main></section>
 <section id="view-people" hidden><main class="layout dash">
     <aside class="feed" id="feed"><div class="feed-head"><b>Event feed</b><span id="feedClock"></span></div></aside>
     <section class="stage">
       <div class="evt-head"><span class="evt-ico">◉</span><h2 id="evtTitle">Live monitoring — no events yet</h2></div>
       <div class="info-strip">
-        <div><span>LAST EVENT</span><b id="i-event">—</b></div>
-        <div><span>COUNT</span><b id="i-count">—</b></div>
-        <div><span>TIME</span><b id="i-time">—</b></div>
-        <div><span>STATUS</span><b id="i-status">—</b></div>
+        <div><span>Last event</span><b id="i-event">—</b></div>
+        <div><span>Count</span><b id="i-count">—</b></div>
+        <div><span>Time</span><b id="i-time">—</b></div>
+        <div><span>Status</span><b id="i-status">—</b></div>
       </div>
       <div class="canvas-wrap">
-        <span class="tag">LIVE</span><span id="camStamp" class="stamp"></span>
+        <span class="tag on">LIVE</span><span id="camStamp" class="stamp"></span>
         <canvas id="view" width="960" height="540"></canvas>
         <div id="hint" class="hint">Start the camera, then click: door point 1 → door point 2 → a point inside the room</div>
       </div>
@@ -65,12 +66,12 @@
 
     <aside class="panel">
       <div class="stats">
-        <div class="stat in"><span class="label">IN</span><span id="countIn" class="value">0</span></div>
-        <div class="stat out"><span class="label">OUT</span><span id="countOut" class="value">0</span></div>
-        <div class="stat room"><span class="label">IN ROOM</span><span id="countRoom" class="value">0</span></div>
-        <div class="stat"><span class="label">SURFACE ACTIVITY</span><span id="activity" class="value">0%</span></div>
-        <div class="stat"><span class="label">PEOPLE IN ZONE</span><span id="countZone" class="value">—</span></div>
-        <div class="stat wide"><span class="label">ACTIVE AREA</span><span id="activeArea" class="value">—</span></div>
+        <div class="stat in"><span class="label">In</span><span id="countIn" class="value">0</span></div>
+        <div class="stat out"><span class="label">Out</span><span id="countOut" class="value">0</span></div>
+        <div class="stat room"><span class="label">In room</span><span id="countRoom" class="value">0</span></div>
+        <div class="stat"><span class="label">Surface activity</span><span id="activity" class="value">0%</span></div>
+        <div class="stat"><span class="label">People in zone</span><span id="countZone" class="value">—</span></div>
+        <div class="stat wide"><span class="label">Active area</span><span id="activeArea" class="value">—</span></div>
       </div>
 
       <div class="card">
@@ -156,12 +157,12 @@
         <label class="check"><input id="at-on" type="checkbox"> Track heads &amp; eyes (poster views)</label>
         <p class="note">A customer counts as a viewer when their head and eyes point at a poster for the minimum look time. Uses a face model, which hosted pages may block.</p>
         <div class="stats">
-          <div class="stat in"><span class="label">VIEWERS</span><span id="at-viewers" class="value">0</span></div>
-          <div class="stat"><span class="label">PASSERS-BY</span><span id="at-passers" class="value">0</span></div>
-          <div class="stat room"><span class="label">ATTENTION RATE</span><span id="at-rate" class="value">0%</span></div>
-          <div class="stat"><span class="label">AVG LOOK TIME</span><span id="at-avg" class="value">0.0s</span></div>
-          <div class="stat"><span class="label">TOTAL VIEWS</span><span id="at-views" class="value">0</span></div>
-          <div class="stat out"><span class="label">LOOKING NOW</span><span id="at-now" class="value">0</span></div>
+          <div class="stat in"><span class="label">Viewers</span><span id="at-viewers" class="value">0</span></div>
+          <div class="stat"><span class="label">Passers-by</span><span id="at-passers" class="value">0</span></div>
+          <div class="stat room"><span class="label">Attention rate</span><span id="at-rate" class="value">0%</span></div>
+          <div class="stat"><span class="label">Avg look time</span><span id="at-avg" class="value">0.0s</span></div>
+          <div class="stat"><span class="label">Total views</span><span id="at-views" class="value">0</span></div>
+          <div class="stat out"><span class="label">Looking now</span><span id="at-now" class="value">0</span></div>
         </div>
         <ul id="at-posters" class="log"></ul>
         <div class="row">
@@ -227,12 +228,12 @@
   <aside class="feed">
     <div class="feed-head"><b>Bag counter</b><span id="bgClock"></span></div>
     <div class="stats">
-      <div class="stat in"><span class="label">TOTAL</span><span id="bgTotal" class="value">0</span></div>
-      <div class="stat room"><span class="label">BATCH</span><span id="bgBatch" class="value">0</span></div>
-      <div class="stat"><span class="label">PER MIN</span><span id="bgRate" class="value">0</span></div>
-      <div class="stat wide"><span class="label">BATCHES DONE</span><span id="bgDone" class="value">0</span></div>
-      <div class="stat wide"><span class="label">BATCH TARGET</span><span id="bgTargetV" class="value">—</span></div>
-      <div class="stat wide"><span class="label">BACKWARD</span><span id="bgBack" class="value">0</span></div>
+      <div class="stat in"><span class="label">Total</span><span id="bgTotal" class="value">0</span></div>
+      <div class="stat room"><span class="label">Batch</span><span id="bgBatch" class="value">0</span></div>
+      <div class="stat"><span class="label">Per min</span><span id="bgRate" class="value">0</span></div>
+      <div class="stat wide"><span class="label">Batches done</span><span id="bgDone" class="value">0</span></div>
+      <div class="stat wide"><span class="label">Batch target</span><span id="bgTargetV" class="value">—</span></div>
+      <div class="stat wide"><span class="label">Backward</span><span id="bgBack" class="value">0</span></div>
     </div>
     <div class="card"><h2>Bags per minute</h2><canvas id="bgChart" class="camfloor" width="280" height="90"></canvas></div>
     <div class="card feed-events"><h2>Count log</h2><ul id="bgLog" class="log"></ul></div>
@@ -240,9 +241,9 @@
   <section class="stage">
     <div class="evt-head"><span class="evt-ico">▤</span><h2>Bag counter — conveyor / processing line</h2></div>
     <div class="info-strip">
-      <div><span>LAST BAG</span><b id="bgLast">—</b></div>
-      <div><span>SOURCE</span><b id="bgSrc">—</b></div>
-      <div><span>STATE</span><b id="bgState">Stopped</b></div>
+      <div><span>Last bag</span><b id="bgLast">—</b></div>
+      <div><span>Source</span><b id="bgSrc">—</b></div>
+      <div><span>State</span><b id="bgState">Stopped</b></div>
     </div>
     <div class="canvas-wrap">
       <span id="bgTag" class="tag">OFFLINE</span><span id="bgStamp" class="stamp"></span>
@@ -297,7 +298,7 @@
 
     <aside class="panel">
       <div class="sign-card">
-        <span class="label">CURRENT SIGN</span>
+        <span class="label">Current sign</span>
         <span id="signLabel" class="sign-label">—</span>
         <span id="signMeta" class="sign-meta">no hand detected</span>
         <div class="hold"><div id="holdFill" class="hold-fill"></div></div>
@@ -366,7 +367,7 @@
 
     <aside class="panel">
       <div class="emo-card">
-        <span class="label">CURRENT EMOTION</span>
+        <span class="label">Current emotion</span>
         <span id="em-label" class="emo-label">—</span>
         <span id="em-meta" class="emo-meta">no face detected</span>
       </div>
@@ -413,6 +414,89 @@
       </div>
     </aside>
   </main></section>
+<section id="view-movement" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <span id="mv-tag" class="tag">OFFLINE</span>
+        <canvas id="mv-view" width="960" height="540"></canvas>
+        <div id="mv-hint" class="hint">Click “Start camera” (or load a video). Each person gets a tag above their head. Press “Start recording” to save rows to CSV. Pose tracking downloads a model, which hosted pages may block.</div>
+      </div>
+      <video id="mv-video" playsinline muted></video>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat in"><span class="label">People</span><span id="mv-count" class="value">0</span></div>
+        <div class="stat room"><span class="label">Rows recorded</span><span id="mv-rows" class="value">0</span></div>
+        <div class="stat"><span class="label">Sound level</span><span id="mv-db" class="value">—</span></div>
+        <div class="stat out"><span class="label">Speech</span><span id="mv-speech" class="value">—</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="mv-cameraSelect"></select>
+        <label class="check"><input id="mv-mic" type="checkbox" checked> Use microphone (sound levels only, audio is never stored)</label>
+        <div class="row">
+          <button id="mv-btnCamera" class="primary">Start camera</button>
+          <label class="btn">Load video<input id="mv-file" type="file" accept="video/*" hidden></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Data recording</h2>
+        <label class="field">Save a row for each person every
+          <select id="mv-interval">
+            <option value="0.5">0.5 s</option>
+            <option value="1" selected>1 s</option>
+            <option value="2">2 s</option>
+            <option value="5">5 s</option>
+          </select>
+        </label>
+        <label class="check"><input id="mv-landmarks" type="checkbox" checked> Include the 33 body landmarks (for ML training)</label>
+        <label class="field">Auto-download and clear every
+          <select id="mv-autosave">
+            <option value="0">Off</option>
+            <option value="5">5 min</option>
+            <option value="15" selected>15 min</option>
+            <option value="60">60 min</option>
+          </select>
+        </label>
+        <div class="row">
+          <button id="mv-btnRecord" class="primary">Start recording</button>
+          <button id="mv-btnDownload">Download CSV</button>
+          <button id="mv-btnClear">Clear</button>
+        </div>
+        <p id="mv-recInfo" class="note">Not recording.</p>
+      </div>
+
+      <div class="card">
+        <h2>People</h2>
+        <ul id="mv-people" class="log"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="field">People to track
+          <select id="mv-max">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4" selected>Up to 4</option>
+            <option value="6">Up to 6</option>
+            <option value="10">Up to 10</option>
+          </select>
+        </label>
+        <label class="slider">Motion sensitivity <output id="mv-sensOut">Medium</output>
+          <input id="mv-sens" type="range" min="1" max="5" step="1" value="3">
+        </label>
+        <label class="check"><input id="mv-skeleton" type="checkbox" checked> Show body skeleton</label>
+        <label class="check"><input id="mv-mirror" type="checkbox"> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <p class="note">Labels come from body-pose rules, so treat them as weak labels to check before training. Only numbers are saved: no video frames and no audio. Tell people in the space that they are being recorded and get their consent.</p>
+      </div>
+    </aside>
+  </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/people-counter.js"></script>
 <script src="js/signs-core.js"></script>
@@ -423,5 +507,8 @@
 <script src="js/multi-camera.js"></script>
 <script src="js/people-registry.js"></script>
 <script src="js/bag-counter.js"></script>
+<script src="js/movement-core.js"></script>
+<script src="js/movement-monitor.js"></script>
+<script src="js/hero.js"></script>
 </body>
 </html>

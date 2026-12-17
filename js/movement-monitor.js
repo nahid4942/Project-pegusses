@@ -1,0 +1,256 @@
+/* peguses movement monitor — camera + mic, MediaPipe PoseLandmarker, per-person activity tags,
+ * timestamped CSV rows for analytics and ML training. Video and audio never leave the browser.
+ */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const M = window.MovementCore;
+
+  const TASKS_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
+  const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  const COLORS = { walking: '#2f81f7', working: '#3fb950', writing: '#d29922', idle: '#8b98a5' };
+  const SENS = { 1: ['Very low', 0.5], 2: ['Low', 0.7], 3: ['Medium', 1], 4: ['High', 1.4], 5: ['Very high', 2] };
+  const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [7, 0], [0, 8]];
+
+  const video = $('mv-video'), canvas = $('mv-view'), ctx = canvas.getContext('2d');
+  const tracker = new M.PersonTracker();
+  let pose = null, poseLoading = false, stream = null, fileUrl = null, running = false, source = 'camera';
+  let lastVideoTime = -1, people = [], frame = 0, sens = 1;
+  let audio = null, aSum = { pow: 0, voice: 0, n: 0 }, lastAudio = {};
+  let recording = false, rows = [], header = '', session = '', part = 1, lastSample = 0, lastSave = 0, uiT = 0;
+
+  function setStatus(msg, err = false) { const el = $('status'); el.textContent = msg; el.classList.toggle('error', err); }
+  const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+
+  // ---- pose model
+  async function ensurePose() {
+    if (pose || poseLoading) return;
+    poseLoading = true; setStatus('Loading pose model…');
+    try {
+      const { FilesetResolver, PoseLandmarker } = await import(`${TASKS_BASE}/vision_bundle.mjs`);
+      const fileset = await FilesetResolver.forVisionTasks(`${TASKS_BASE}/wasm`);
+      const make = delegate => PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: 'VIDEO', numPoses: +$('mv-max').value,
+        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+      });
+      try { pose = await make('GPU'); } catch { pose = await make('CPU'); }
+      setStatus('Running');
+    } catch (e) {
+      setStatus('Pose tracking could not load: ' + e.message + '. Hosted pages can’t always download the model, so use the downloadable version for this module.', true);
+    } finally { poseLoading = false; }
+  }
+
+  // ---- microphone: level (dBFS) and share of energy in the speech band (300–3400 Hz)
+  function startAudio(s) {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ac.createAnalyser(); an.fftSize = 2048;
+      ac.createMediaStreamSource(s).connect(an);           // not connected to the speakers: no feedback
+      audio = { ac, an, td: new Float32Array(an.fftSize), fd: new Float32Array(an.frequencyBinCount) };
+    } catch (e) { audio = null; setStatus('Microphone could not start: ' + e.message, true); }
+  }
+  function readAudio() {
+    if (!audio) return;
+    const { an, td, fd, ac } = audio;
+    an.getFloatTimeDomainData(td);
+    let p = 0; for (let i = 0; i < td.length; i++) p += td[i] * td[i];
+    an.getFloatFrequencyData(fd);
+    const hz = ac.sampleRate / an.fftSize; let all = 0, voice = 0;
+    for (let i = Math.ceil(80 / hz); i < Math.min(fd.length, 8000 / hz); i++) {
+      const e = Math.pow(10, fd[i] / 10); all += e; if (i * hz >= 300 && i * hz <= 3400) voice += e;
+    }
+    aSum.pow += p / td.length; aSum.voice += all > 0 ? voice / all : 0; aSum.n++;
+  }
+  function takeAudio() {
+    if (!audio || !aSum.n) return {};
+    const db = 10 * Math.log10(aSum.pow / aSum.n + 1e-12), voice = aSum.voice / aSum.n;
+    aSum = { pow: 0, voice: 0, n: 0 };
+    // shortcut: fixed thresholds, not a trained voice-activity detector; ML can use db + voice directly
+    return { db, voice, speech: db > -50 && voice > 0.6 };
+  }
+  function stopAudio() { if (audio) { audio.ac.close(); audio = null; } aSum = { pow: 0, voice: 0, n: 0 }; lastAudio = {}; }
+
+  // ---- sources
+  async function listCameras() {
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const sel = $('mv-cameraSelect'), cur = sel.value;
+      sel.innerHTML = '';
+      devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || `Camera ${i + 1}`; sel.appendChild(o); });
+      if (cur) sel.value = cur;
+      if (!devs.length) sel.innerHTML = '<option>No camera found</option>';
+    } catch { /* ignore */ }
+  }
+  function stopSource() {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
+    video.pause(); video.srcObject = null; video.removeAttribute('src');
+    stopAudio(); tracker.reset();
+    running = false; people = []; lastVideoTime = -1;
+    $('mv-btnCamera').textContent = 'Start camera';
+    $('mv-tag').className = 'tag'; $('mv-tag').textContent = 'OFFLINE';
+    $('mv-hint').classList.remove('hidden');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    renderUI(true);
+  }
+  function started(src) {
+    source = src; running = true;
+    $('mv-tag').className = 'tag on'; $('mv-tag').textContent = src === 'camera' ? 'LIVE' : 'VIDEO';
+    $('mv-hint').classList.add('hidden');
+    ensurePose();
+  }
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Camera API unavailable. Open this page from http://localhost or https.', true); return; }
+    stopSource();
+    const id = $('mv-cameraSelect').value, wantMic = $('mv-mic').checked;
+    const vid = { deviceId: id ? { exact: id } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } };
+    try {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: vid, audio: wantMic }); }
+      catch (e) { if (!wantMic) throw e; stream = await navigator.mediaDevices.getUserMedia({ video: vid }); setStatus('Microphone unavailable, recording without sound levels', true); }
+      video.srcObject = stream; await video.play(); await listCameras();
+      if (stream.getAudioTracks().length) startAudio(stream);
+      $('mv-btnCamera').textContent = 'Stop camera';
+      started('camera');
+    } catch (e) { stopSource(); setStatus('Could not start the camera: ' + e.message, true); }
+  }
+  async function loadFile(f) {
+    if (!f) return;
+    stopSource();
+    try {
+      fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false; await video.play();
+      $('mv-btnCamera').textContent = 'Stop video';
+      started('video');
+    } catch (e) { stopSource(); setStatus('Could not play the video: ' + e.message, true); }
+  }
+  video.addEventListener('loadedmetadata', () => {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (vw && vh) { canvas.width = Math.min(vw, 960); canvas.height = Math.round(canvas.width * vh / vw); }
+  });
+  video.addEventListener('ended', () => { if (source === 'video') setStatus('Video finished. Download the CSV to keep the data.'); });
+
+  // ---- recording
+  function csvText() { return header + '\n' + rows.join('\n') + '\n'; }
+  function download() {
+    if (!rows.length) { setStatus('Nothing recorded yet.', true); return false; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csvText()], { type: 'text/csv' }));
+    a.download = `movement_${session}_part${part}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    rows = []; part++; lastSave = performance.now();
+    renderUI(true); return true;
+  }
+  function toggleRecord() {
+    recording = !recording;
+    if (recording) {
+      if (!rows.length) { session = stamp(); part = 1; header = M.csvHeader($('mv-landmarks').checked); }
+      lastSample = 0; lastSave = performance.now();
+    }
+    $('mv-btnRecord').textContent = recording ? 'Stop recording' : 'Start recording';
+    $('mv-landmarks').disabled = recording || rows.length > 0;    // a file keeps one set of columns
+    renderUI(true);
+  }
+  function sample(now) {
+    const iv = +$('mv-interval').value * 1000;
+    if (now - lastSample < iv) return;
+    lastSample = now;
+    lastAudio = takeAudio();
+    if (!recording) return;
+    const c = { now: Date.now(), session, source, videoTime: source === 'video' ? video.currentTime : null, frame, count: people.length, audio: lastAudio };
+    const lm = header.split(',').length > M.BASE_COLS.length;
+    people.forEach(p => rows.push(M.csvRow(p, c, lm)));
+    const auto = +$('mv-autosave').value;
+    if (auto && now - lastSave > auto * 60000) download();
+  }
+  window.addEventListener('beforeunload', e => { if (rows.length) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---- UI
+  const fmt = s => (s < 60 ? Math.round(s) + 's' : Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's');
+  function renderUI(force) {
+    const now = performance.now();
+    if (!force && now - uiT < 500) return;
+    uiT = now;
+    $('mv-count').textContent = people.length;
+    $('mv-rows').textContent = rows.length;
+    $('mv-db').textContent = lastAudio.db !== undefined ? Math.round(lastAudio.db) + ' dB' : '—';
+    $('mv-speech').textContent = lastAudio.speech === undefined ? '—' : lastAudio.speech ? 'Yes' : 'No';
+    const kb = Math.round(rows.reduce((a, r) => a + r.length + 1, 0) / 1024);
+    $('mv-recInfo').textContent = recording ? `Recording session ${session}, part ${part}: ${rows.length} rows (${kb} KB) in memory.`
+      : rows.length ? `Paused. ${rows.length} rows (${kb} KB) not yet downloaded.` : 'Not recording.';
+    const ul = $('mv-people');
+    if (!people.length) { ul.innerHTML = `<li class="empty">${running ? 'No one in view' : 'Camera off'}</li>`; return; }
+    ul.innerHTML = '';
+    people.forEach(p => {
+      const li = document.createElement('li');
+      const b = document.createElement('b'); b.textContent = `${p.id} · ${p.posture} · ${p.activity}`; b.style.color = COLORS[p.activity];
+      const s = document.createElement('span');
+      s.textContent = M.ACTIVITIES.filter(a => p.time[a] >= 1).map(a => `${a} ${fmt(p.time[a])}`).join(', ');
+      li.append(b, s); ul.appendChild(li);
+    });
+  }
+
+  // ---- drawing
+  function draw() {
+    const w = canvas.width, h = canvas.height, mir = $('mv-mirror').checked;
+    ctx.save();
+    if (mir) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(video, 0, 0, w, h);
+    ctx.restore();
+    const X = x => (mir ? 1 - x : x) * w, Y = y => y * h;
+    people.forEach(p => {
+      const col = COLORS[p.activity], q = p.pts;
+      if ($('mv-skeleton').checked) {
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+        BONES.forEach(([a, b]) => { if (q[a][2] > 0.5 && q[b][2] > 0.5) { ctx.moveTo(X(q[a][0]), Y(q[a][1])); ctx.lineTo(X(q[b][0]), Y(q[b][1])); } });
+        ctx.stroke();
+      }
+      // tag above the head: nose minus one shoulder width
+      const shW = Math.abs(X(q[11][0]) - X(q[12][0]));
+      const head = M.seen(q[0]) ? q[0] : [(q[11][0] + q[12][0]) / 2, (q[11][1] + q[12][1]) / 2 - 0.1];
+      const hx = X(head[0]), hy = Y(head[1]) - Math.max(shW, 30) * 0.9;
+      const text = `${p.id} · ${p.posture} · ${p.activity}`;
+      ctx.font = 'bold 16px system-ui, sans-serif';
+      const tw = ctx.measureText(text).width + 14;
+      const tx = Math.max(2, Math.min(w - tw - 2, hx - tw / 2)), ty = Math.max(4, hy - 28);
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(tx, ty, tw, 26);
+      ctx.fillStyle = col; ctx.fillRect(tx, ty + 23, tw, 3);
+      ctx.beginPath(); ctx.moveTo(hx - 6, ty + 26); ctx.lineTo(hx + 6, ty + 26); ctx.lineTo(hx, ty + 33); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(text, tx + 7, ty + 18);
+    });
+  }
+
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!running || video.readyState < 2) return;
+    const now = performance.now();
+    readAudio();
+    if (pose && video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime; frame++;
+      try {
+        const r = pose.detectForVideo(video, now);
+        const poses = (r.landmarks || []).map(l => l.map(p => [p.x, p.y, p.visibility === undefined ? 1 : p.visibility]));
+        // video files use their own clock so fast or paused playback keeps motion speeds right
+        people = tracker.update(poses, source === 'video' ? video.currentTime : now / 1000, sens);
+      } catch (e) { people = []; setStatus('Pose tracking error: ' + e.message, true); }
+    }
+    if (source === 'camera' || !video.paused) sample(now);   // no rows for a paused or finished video
+    draw();
+    renderUI(false);
+  }
+
+  // ---- controls
+  $('mv-btnCamera').onclick = () => (running ? stopSource() : startCamera());
+  $('mv-file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+  $('mv-btnRecord').onclick = toggleRecord;
+  $('mv-btnDownload').onclick = download;
+  $('mv-btnClear').onclick = () => {
+    if (rows.length && !confirm(`Delete ${rows.length} recorded rows that were not downloaded?`)) return;
+    rows = []; if (!recording) $('mv-landmarks').disabled = false;
+    renderUI(true);
+  };
+  $('mv-max').onchange = () => { if (pose) pose.setOptions({ numPoses: +$('mv-max').value }); };
+  $('mv-sens').oninput = () => { const v = SENS[$('mv-sens').value]; sens = v[1]; $('mv-sensOut').textContent = v[0]; };
+  window.addEventListener('peguses:leave', e => { if (e.detail === 'movement' && running) stopSource(); });
+
+  renderUI(true); listCameras(); loop();
+})();
