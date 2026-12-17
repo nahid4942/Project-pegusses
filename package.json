@@ -34,7 +34,10 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "peguses"
     },
     "portable": {
       "artifactName": "peguses-${version}-portable.exe"
