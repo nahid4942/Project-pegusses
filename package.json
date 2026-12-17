@@ -1,0 +1,53 @@
+{
+  "name": "peguses",
+  "productName": "peguses",
+  "version": "1.0.0",
+  "description": "Camera analytics for people, bags, hand signs, emotions and office movement, as a desktop app",
+  "main": "desktop/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "models": "node desktop/fetch-models.js",
+    "test": "node --test tests/*.test.js",
+    "dist:win": "npm run models && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "io.github.nahid4942.peguses",
+    "files": [
+      "index.html",
+      "css/**",
+      "js/**",
+      "fonts/**",
+      "desktop/main.js",
+      "desktop/vendor/**",
+      "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs",
+      "node_modules/@mediapipe/tasks-vision/wasm/**"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "peguses"
+    },
+    "portable": {
+      "artifactName": "peguses-${version}-portable.exe"
+    }
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  }
+}

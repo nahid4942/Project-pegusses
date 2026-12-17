@@ -66,7 +66,24 @@ Watches an office space with one camera and a microphone and records what each p
 - Works on a live camera or a recorded video file (video files have no audio columns). Per-person time in each activity is shown live.
 - **Manual labels:** in the People list, pick the right posture or activity for anyone the rules get wrong. The label holds until you set it back to auto, shows a ✎ on the tag, and is saved in the `posture_manual` and `activity_manual` columns at the end of each row, so older columns keep their positions (blank when not set). The rule labels stay in `posture` and `activity`. A label belongs to a person ID, so it is gone if that person leaves view for more than 1.5 s and comes back with a new ID.
 
+- **Session analysis:** below the camera view. Press **Analyse this session** (it also runs when a video ends), or **Open CSV files** to analyse recordings saved earlier, several parts at once. It shows duration, people seen, peak and average people in view, active time and speech share; an activity timeline per person; people in view by activity over time; a heatmap of where people were; and a table per person with time walking, working, writing, idle, sitting and standing, sit-to-stand changes, longest sitting and idle stretches and distance moved. It flags anyone sitting or idle longer than a limit you set, and downloads the table as a summary CSV. Manual labels count over rule labels.
+
 The rule labels are **weak labels**: correct them with manual labels, or check them, before using them as training targets. Tell people in the space that they are being recorded and get their consent.
+
+## Windows desktop app
+
+The same tools as a desktop app, for Windows. It needs no browser and no internet: MediaPipe and the three models are bundled, the camera works without a permission prompt each time, and CSV downloads go straight to `Documents\peguses` without a save dialog (File → Open saved CSVs folder). Closing the window with unsaved rows asks first.
+
+**Download:** every push builds the installer on GitHub Actions. Open the latest *Windows desktop app* run under the repository's Actions tab and download `peguses-windows`. It holds a setup `.exe`, which adds a desktop and Start menu shortcut, and a portable `.exe` that runs without installing (no shortcut). The app is not code-signed, so Windows SmartScreen shows a warning the first time: choose *More info → Run anyway*.
+
+**Build it yourself** (Node 18+):
+
+```bash
+npm install
+npm run models      # downloads the MediaPipe models into desktop/vendor
+npm start           # runs the app
+npm run dist:win    # builds the installer into dist/ (run on Windows)
+```
 
 ## Run it locally
 
