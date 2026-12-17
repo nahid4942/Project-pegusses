@@ -117,7 +117,10 @@
     if (!f) return;
     stopSource();
     try {
-      fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false; await video.play();
+      fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false;
+      await ensurePose();                 // hold the video until the model is ready, so no frames go unanalysed
+      if (video.src !== fileUrl) return;  // stopped or replaced while the model loaded
+      await video.play();
       $('mv-btnCamera').textContent = 'Stop video';
       started('video');
     } catch (e) { stopSource(); setStatus('Could not play the video: ' + e.message, true); }
