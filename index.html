@@ -10,7 +10,7 @@
 <header class="topbar">
   <div class="brand">
     <a class="logo" href="#home">peguses</a>
-    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a></nav>
+    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a></nav>
   </div>
   <span id="status" class="status"></span>
 </header>
@@ -37,6 +37,11 @@
       <a class="module" href="#emotions">
         <h2>Emotion recognition</h2>
         <p>Read facial expressions live: happy, surprised, sad, angry, fearful, disgusted or neutral, with intensity bars, a timeline and per-session totals.</p>
+        <span class="go">Open →</span>
+      </a>
+      <a class="module" href="#movement">
+        <h2>Movement monitor</h2>
+        <p>Watch an office space with one camera and a microphone. Every person gets an ID tag above their head and is labelled sitting or standing, and walking, working, writing or idle. Rows are saved with timestamps to CSV, ready for analytics and training ML models.</p>
         <span class="go">Open →</span>
       </a>
     </div>
@@ -413,6 +418,89 @@
       </div>
     </aside>
   </main></section>
+<section id="view-movement" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <span id="mv-tag" class="tag">OFFLINE</span>
+        <canvas id="mv-view" width="960" height="540"></canvas>
+        <div id="mv-hint" class="hint">Click “Start camera” (or load a video). Each person gets a tag above their head. Press “Start recording” to save rows to CSV. Pose tracking downloads a model, which hosted pages may block.</div>
+      </div>
+      <video id="mv-video" playsinline muted></video>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat in"><span class="label">PEOPLE</span><span id="mv-count" class="value">0</span></div>
+        <div class="stat room"><span class="label">ROWS RECORDED</span><span id="mv-rows" class="value">0</span></div>
+        <div class="stat"><span class="label">SOUND LEVEL</span><span id="mv-db" class="value">—</span></div>
+        <div class="stat out"><span class="label">SPEECH</span><span id="mv-speech" class="value">—</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="mv-cameraSelect"></select>
+        <label class="check"><input id="mv-mic" type="checkbox" checked> Use microphone (sound levels only, audio is never stored)</label>
+        <div class="row">
+          <button id="mv-btnCamera" class="primary">Start camera</button>
+          <label class="btn">Load video<input id="mv-file" type="file" accept="video/*" hidden></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Data recording</h2>
+        <label class="field">Save a row for each person every
+          <select id="mv-interval">
+            <option value="0.5">0.5 s</option>
+            <option value="1" selected>1 s</option>
+            <option value="2">2 s</option>
+            <option value="5">5 s</option>
+          </select>
+        </label>
+        <label class="check"><input id="mv-landmarks" type="checkbox" checked> Include the 33 body landmarks (for ML training)</label>
+        <label class="field">Auto-download and clear every
+          <select id="mv-autosave">
+            <option value="0">Off</option>
+            <option value="5">5 min</option>
+            <option value="15" selected>15 min</option>
+            <option value="60">60 min</option>
+          </select>
+        </label>
+        <div class="row">
+          <button id="mv-btnRecord" class="primary">Start recording</button>
+          <button id="mv-btnDownload">Download CSV</button>
+          <button id="mv-btnClear">Clear</button>
+        </div>
+        <p id="mv-recInfo" class="note">Not recording.</p>
+      </div>
+
+      <div class="card">
+        <h2>People</h2>
+        <ul id="mv-people" class="log"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="field">People to track
+          <select id="mv-max">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4" selected>Up to 4</option>
+            <option value="6">Up to 6</option>
+            <option value="10">Up to 10</option>
+          </select>
+        </label>
+        <label class="slider">Motion sensitivity <output id="mv-sensOut">Medium</output>
+          <input id="mv-sens" type="range" min="1" max="5" step="1" value="3">
+        </label>
+        <label class="check"><input id="mv-skeleton" type="checkbox" checked> Show body skeleton</label>
+        <label class="check"><input id="mv-mirror" type="checkbox"> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <p class="note">Labels come from body-pose rules, so treat them as weak labels to check before training. Only numbers are saved: no video frames and no audio. Tell people in the space that they are being recorded and get their consent.</p>
+      </div>
+    </aside>
+  </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/people-counter.js"></script>
 <script src="js/signs-core.js"></script>
@@ -423,5 +511,7 @@
 <script src="js/multi-camera.js"></script>
 <script src="js/people-registry.js"></script>
 <script src="js/bag-counter.js"></script>
+<script src="js/movement-core.js"></script>
+<script src="js/movement-monitor.js"></script>
 </body>
 </html>

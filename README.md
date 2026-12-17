@@ -1,6 +1,6 @@
 # peguses
 
-**Computer vision that runs in your browser: count people, count bags on a conveyor line, read hand signs and read emotions. No backend, no build step, no uploads.**
+**Computer vision that runs in your browser: count people, count bags on a conveyor line, read hand signs, read emotions and log office movement for ML datasets. No backend, no build step, no uploads.**
 
 peguses is a set of camera tools written in plain HTML, CSS and JavaScript. Video is processed on your device and is never sent to a server.
 
@@ -16,6 +16,7 @@ The interface is a dark "control-room" dashboard: an event feed on the left, the
 | Bag counter | `#bags` | No |
 | Hand signs | `#signs` | Yes, MediaPipe hand landmarker |
 | Emotions | `#emotions` | Yes, MediaPipe face landmarker |
+| Movement monitor | `#movement` | Yes, MediaPipe pose landmarker |
 
 ### 1. People counter
 Counts people walking through a doorway or past a line, from a camera or a video file.
@@ -54,6 +55,18 @@ Scores seven expressions (happy, surprised, sad, angry, fearful, disgusted, neut
 - Up to 4 faces, adjustable sensitivity, optional face mesh.
 - Live intensity bars, session totals and a timeline with CSV export.
 
+### 5. Movement monitor
+Watches an office space with one camera and a microphone and records what each person is doing, as data for analytics and for training ML models.
+
+- Tracks up to 10 people with the MediaPipe pose landmarker. Each person gets a stable ID (`P1`, `P2`, …) and a **tag above their head** showing ID, posture and activity.
+- **Posture:** sitting or standing, from thigh angle. When the legs are hidden (behind a desk) the person counts as sitting.
+- **Activity:** walking, working, writing or idle, from body speed, wrist movement and head tilt over the last 1.5 s, smoothed with a 2 s majority vote.
+- **Microphone:** room sound level (dBFS), share of energy in the speech band and a simple speech flag. No audio is stored, and sound is not tied to a person.
+- **Recording:** one CSV row per person every 0.5–5 s, with an ISO timestamp, session ID, video time, frame, labels, confidence, position, bounding box, motion features, audio features and, optionally, all 33 body landmarks (126 columns). Downloads as `movement_<session>_part<n>.csv`, with optional auto-download every 5, 15 or 60 minutes so long sessions don't fill memory. The page warns before closing with rows not downloaded.
+- Works on a live camera or a recorded video file (video files have no audio columns). Per-person time in each activity is shown live.
+
+The labels are rule-based, so treat them as **weak labels**: check or correct them before using them as training targets. Tell people in the space that they are being recorded and get their consent.
+
 ## Run it locally
 
 The camera API needs a secure context, so serve the folder over `localhost`. Opening `index.html` straight from disk may block the camera.
@@ -74,7 +87,7 @@ Then open http://localhost:8000. Any static server works (`npx serve`, VS Code L
 
 To publish, host the folder on GitHub Pages or any HTTPS static host. No build step is needed.
 
-**Internet access:** the hand-signs, emotions and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
+**Internet access:** the hand-signs, emotions, movement-monitor and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
 
 **Browser:** a recent Chrome, Edge, Firefox or Safari with `getUserMedia` and Canvas 2D. A webcam, or a recorded video file, is required.
 
@@ -94,7 +107,11 @@ Project-pegusses/
     ├── dashboard.js        # dashboard clock and live info strip
     ├── multi-camera.js     # extra cameras and the merged feed
     ├── people-registry.js  # new-person IDs, thumbnails, time frames
-    └── bag-counter.js      # conveyor / processing-line bag counter
+    ├── bag-counter.js      # conveyor / processing-line bag counter
+    ├── movement-core.js    # movement monitor logic: person IDs, pose features, activity rules, CSV (no DOM)
+    └── movement-monitor.js # movement monitor page: camera, mic, pose model, tags, recording
+tests/
+└── movement-core.test.js   # Node tests for movement-core.js
 ```
 
 ### How the code fits together
@@ -102,10 +119,10 @@ Project-pegusses/
 - The scripts are classic `<script>` tags, loaded in the order shown in `index.html`. Later files use the global classes from `people-counter.js` (`Detector`, `Tracker`, `LineCounter`, `Surface`).
 - `router.js` shows one `<section id="view-…">` per hash and fires a `peguses:leave` event when you leave a page, so modules can stop their cameras.
 - Modules share small globals: `window.PegusesShare` (the copy/CSV sheet) and `window.PegusesMerge` (the merged multi-camera counters).
-- `people-counter.js` and `signs-core.js` also export their logic for Node, so it can be tested without a browser:
+- `people-counter.js`, `signs-core.js` and `movement-core.js` also export their logic for Node, so it can be tested without a browser. Run the tests (Node 18+, no install needed) with:
 
   ```bash
-  node -e "const s = require('./js/signs-core.js'); console.log(s.GESTURE_NAMES)"
+  node --test tests/*.test.js
   ```
 
 ## How the counters work
@@ -129,6 +146,7 @@ Project-pegusses/
 - Colour-based bag detection can't separate bags from objects of the same colour; use the belt area or colour + motion.
 - Strong lighting changes shift colours and the background; re-teach or adjust the sensitivity.
 - Emotion scores come from facial muscle movements, not inner feelings.
+- Movement-monitor activities come from simple pose rules; working vs writing in particular is a guess from hand and head movement.
 - Accuracy depends on camera angle and setup. Test with a recorded clip before relying on the numbers.
 
 ## Roadmap ideas
@@ -137,7 +155,9 @@ Project-pegusses/
 - Cross-camera person re-identification
 - Optional on-device ML detector for people and bags
 - Save and load camera setups (door line, surface, belt area)
-- Automated tests for the Node-exported logic
+- Manual labelling of people in the movement monitor, to turn weak labels into ground truth
+- Tie speech to a person (mouth movement)
+- Tests for the people-counter and hand-sign logic
 
 ## Tech
 
