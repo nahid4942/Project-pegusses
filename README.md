@@ -74,7 +74,7 @@ The rule labels are **weak labels**: correct them with manual labels, or check t
 
 The same tools as a desktop app, for Windows. It needs no browser and no internet: MediaPipe and the three models are bundled, the camera works without a permission prompt each time, and CSV downloads go straight to `Documents\peguses` without a save dialog (File → Open saved CSVs folder). Closing the window with unsaved rows asks first.
 
-**Download:** every push builds the installer on GitHub Actions. Open the latest *Windows desktop app* run under the repository's Actions tab and download `peguses-windows`. It holds a setup `.exe` and a portable `.exe` that runs without installing. The app is not code-signed, so Windows SmartScreen shows a warning the first time: choose *More info → Run anyway*.
+**Download:** every push builds the installer on GitHub Actions. Open the latest *Windows desktop app* run under the repository's Actions tab and download `peguses-windows`. It holds a setup `.exe`, which adds a desktop and Start menu shortcut, and a portable `.exe` that runs without installing (no shortcut). The app is not code-signed, so Windows SmartScreen shows a warning the first time: choose *More info → Run anyway*.
 
 **Build it yourself** (Node 18+):
 
