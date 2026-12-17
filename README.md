@@ -6,7 +6,7 @@ peguses is a set of camera tools written in plain HTML, CSS and JavaScript. Vide
 
 **Live demo:** https://nahid4942.github.io/Project-pegusses/
 
-The interface is a dark "control-room" dashboard: an event feed on the left, the live view in the centre, and the controls around it.
+The interface is styled like a measuring instrument: light panels around dark camera views, with magenta viewfinder corners marking each live view. Headings and counters use Big Shoulders Display and body text uses Atkinson Hyperlegible, both self-hosted from `fonts/` (SIL Open Font License), so the page makes no font requests.
 
 ## Modules
 
@@ -95,15 +95,17 @@ To publish, host the folder on GitHub Pages or any HTTPS static host. No build s
 
 ```
 Project-pegusses/
-├── index.html              # markup for every page (home + 4 modules)
+├── index.html              # markup for every page (home + 5 tools)
+├── fonts/                  # self-hosted woff2 fonts and their OFL licences
 ├── css/
-│   └── styles.css          # dark dashboard theme and layout
+│   └── styles.css          # instrument theme, layout and responsive rules
 └── js/
     ├── people-counter.js   # Detector, Tracker, LineCounter, Surface + people page, heatmap, poster attention
     ├── signs-core.js       # hand-sign logic: rules, features, k-NN, sign reader (no DOM)
     ├── hand-signs.js       # hand-sign page: camera, MediaPipe, training, typing
     ├── emotions.js         # emotions page: camera, MediaPipe, scoring
     ├── router.js           # hash router and the CSV / copy sheet
+    ├── hero.js             # home page animation (door-line counting demo)
     ├── dashboard.js        # dashboard clock and live info strip
     ├── multi-camera.js     # extra cameras and the merged feed
     ├── people-registry.js  # new-person IDs, thumbnails, time frames
