@@ -157,7 +157,7 @@
     lastAudio = takeAudio();
     if (!recording) return;
     const c = { now: Date.now(), session, source, videoTime: source === 'video' ? video.currentTime : null, frame, count: people.length, audio: lastAudio };
-    const lm = header.split(',').length > M.BASE_COLS.length;
+    const lm = header === M.csvHeader(true);
     people.forEach(p => rows.push(M.csvRow(p, c, lm)));
     const auto = +$('mv-autosave').value;
     if (auto && now - lastSave > auto * 60000) download();
@@ -183,7 +183,7 @@
     const ids = new Set(people.map(p => p.id));
     [...ul.children].forEach(li => { if (!ids.has(li.dataset.id)) li.remove(); });
     people.forEach(p => {
-      const li = ul.querySelector(`li[data-id="${p.id}"]`) || ul.appendChild(personRow(p.id));
+      const li = ul.querySelector(`li[data-id="${p.id}"]`) || ul.appendChild(personRow(p));
       const l = shown(p), b = li.querySelector('b');
       b.textContent = l.text; b.style.color = COLORS[l.activity];
       li.querySelector('span').textContent = M.ACTIVITIES.filter(a => p.time[a] >= 1).map(a => `${a} ${fmt(p.time[a])}`).join(', ');
@@ -194,13 +194,14 @@
     const m = p.manual, posture = m.posture || p.posture, activity = m.activity || p.activity;
     return { posture, activity, text: `${p.id} · ${posture} · ${activity}${m.posture || m.activity ? ' ✎' : ''}` };
   }
-  function personRow(id) {
-    const li = document.createElement('li'); li.dataset.id = id;
+  function personRow(p) {
+    const id = p.id, li = document.createElement('li'); li.dataset.id = id;
     const row = document.createElement('div'); row.className = 'row';
     [['posture', M.POSTURES], ['activity', M.ACTIVITIES]].forEach(([key, opts]) => {
       const sel = document.createElement('select');
       sel.setAttribute('aria-label', `${id} ${key} label`);
       sel.innerHTML = `<option value="">${key}: auto</option>` + opts.map(o => `<option value="${o}">${o}</option>`).join('');
+      sel.value = p.manual[key];                          // a person back in view keeps their label
       sel.onchange = () => { const p = tracker.people.get(id); if (p) p.manual[key] = sel.value; renderUI(true); };
       row.appendChild(sel);
     });
