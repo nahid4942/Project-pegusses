@@ -69,7 +69,7 @@
     }).sort((a, b) => a.first - b.first);
 
     // occupancy and activity mix per time bucket; heatmap of where people were
-    const bw = duration / buckets;
+    const bw = duration / buckets, bucket = t => Math.max(0, Math.min(buckets - 1, Math.floor((t - start) / bw)));
     const occupancy = Array.from({ length: buckets }, () => ({ sum: 0, n: 0, max: 0 }));
     const mix = Array.from({ length: buckets }, () => ({}));
     const heat = new Array(gridW * gridH).fill(0);
@@ -79,7 +79,7 @@
       const k = Math.round(s.t * 100) / 100;
       if (!perTime.has(k)) { perTime.set(k, 0); if (s.speech === 0 || s.speech === 1) { speechN++; speechYes += s.speech; } }
       perTime.set(k, perTime.get(k) + 1);
-      const b = Math.min(buckets - 1, Math.floor((s.t - start) / bw));
+      const b = bucket(s.t);
       mix[b][s.activity] = (mix[b][s.activity] || 0) + step;
       if (Number.isFinite(s.x) && Number.isFinite(s.y)) {
         const gx = Math.min(gridW - 1, Math.max(0, Math.floor(s.x * gridW))), gy = Math.min(gridH - 1, Math.max(0, Math.floor(s.y * gridH)));
@@ -87,7 +87,7 @@
       }
     });
     perTime.forEach((n, t) => {
-      const o = occupancy[Math.min(buckets - 1, Math.floor((t - start) / bw))];
+      const o = occupancy[bucket(t)];   // t is rounded, so it can sit just before start
       o.sum += n; o.n++; o.max = Math.max(o.max, n);
     });
     const counts = [...perTime.values()];

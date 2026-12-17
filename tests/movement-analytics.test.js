@@ -60,3 +60,8 @@ test('reads the monitor\'s own CSV, manual labels win, sessions keep IDs apart',
   assert.deepStrictEqual([...new Set(A.fromCsv([csv('a'), csv('b')]).map(s => s.id))], ['a:P1', 'b:P1']);
   assert.throws(() => A.fromCsv('a,b\n1,2'), /Not a movement monitor CSV/);
 });
+
+test('clock times that round below the first sample still land in a bucket', () => {
+  const s = [1000.004, 1001.004, 1002.004].map(t => ({ t, id: 'P1', posture: 'sitting', activity: 'idle', x: 0.5, y: 0.5 }));
+  assert.strictEqual(A.analyze(s).occupancy[0].max, 1);
+});
