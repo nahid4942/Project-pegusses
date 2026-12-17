@@ -17,6 +17,8 @@
   let pose = null, poseLoading = false, stream = null, fileUrl = null, running = false, source = 'camera';
   let lastVideoTime = -1, people = [], frame = 0, sens = 1;
   let audio = null, aSum = { pow: 0, voice: 0, n: 0 }, lastAudio = {};
+  let log = [];   // every sample since the source started, for session analysis
+  const LOG_MAX = 500000;
   let recording = false, rows = [], header = '', session = '', part = 1, lastSample = 0, lastSave = 0, uiT = 0;
 
   function setStatus(msg, err = false) { const el = $('status'); el.textContent = msg; el.classList.toggle('error', err); }
@@ -94,7 +96,7 @@
     renderUI(true);
   }
   function started(src) {
-    source = src; running = true;
+    source = src; running = true; log = [];
     $('mv-tag').className = 'tag on'; $('mv-tag').textContent = src === 'camera' ? 'LIVE' : 'VIDEO';
     $('mv-hint').classList.add('hidden');
     ensurePose();
@@ -129,7 +131,11 @@
     const vw = video.videoWidth, vh = video.videoHeight;
     if (vw && vh) { canvas.width = Math.min(vw, 960); canvas.height = Math.round(canvas.width * vh / vw); }
   });
-  video.addEventListener('ended', () => { if (source === 'video') setStatus('Video finished. Download the CSV to keep the data.'); });
+  video.addEventListener('ended', () => {
+    if (source !== 'video') return;
+    setStatus('Video finished. Download the CSV to keep the data.');
+    window.dispatchEvent(new CustomEvent('peguses:movement-ended'));
+  });
 
   // ---- recording
   function csvText() { return header + '\n' + rows.join('\n') + '\n'; }
@@ -158,6 +164,11 @@
     if (now - lastSample < iv) return;
     lastSample = now;
     lastAudio = takeAudio();
+    const t = source === 'video' ? video.currentTime : Date.now() / 1000;
+    if (log.length < LOG_MAX) people.forEach(p => {
+      const l = shown(p), c = p.hist[p.hist.length - 1].c;
+      log.push({ t, id: p.id, posture: l.posture, activity: l.activity, x: c[0], y: c[1], speech: lastAudio.speech === undefined ? null : lastAudio.speech ? 1 : 0 });
+    });
     if (!recording) return;
     const c = { now: Date.now(), session, source, videoTime: source === 'video' ? video.currentTime : null, frame, count: people.length, audio: lastAudio };
     const lm = header.split(',').length > M.BASE_COLS.length;
@@ -273,6 +284,9 @@
   $('mv-max').onchange = () => { if (pose) pose.setOptions({ numPoses: +$('mv-max').value }); };
   $('mv-sens').oninput = () => { const v = SENS[$('mv-sens').value]; sens = v[1]; $('mv-sensOut').textContent = v[0]; };
   window.addEventListener('peguses:leave', e => { if (e.detail === 'movement' && running) stopSource(); });
+
+  // for the session analysis panel (movement-report.js)
+  window.MovementMonitor = { samples: () => log, view: canvas, colors: COLORS, mirrored: () => $('mv-mirror').checked };
 
   renderUI(true); listCameras(); loop();
 })();

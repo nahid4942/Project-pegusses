@@ -364,3 +364,20 @@ input[type="range"] { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------------ movement session analysis */
+.stage > .analysis { margin-top: 16px; }
+.analysis h3 { margin: 10px 0 0; font: 700 1.25rem/1.1 var(--display); }
+.analysis .row .field { flex: 1 1 200px; }
+.an-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; }
+.an-stats .value { font-size: 2rem; }
+.an-chart { width: 100%; height: auto; display: block; background: var(--field); border: 1px solid var(--rule); border-radius: 4px; }
+.an-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; font-size: 0.86rem; color: var(--ink-soft); }
+.an-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; vertical-align: -1px; border-radius: 2px; }
+.an-table { overflow-x: auto; }
+.an-table table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.an-table th, .an-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.an-table th:first-child, .an-table td:first-child { text-align: left; }
+.an-table th { color: var(--ink-soft); font-weight: 400; }
+#an-alerts li { color: var(--out); }
+@media (max-width: 900px) { .an-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -422,6 +422,44 @@
         <div id="mv-hint" class="hint">Click “Start camera” (or load a video). Each person gets a tag above their head. Press “Start recording” to save rows to CSV. Pose tracking downloads a model, which hosted pages may block.</div>
       </div>
       <video id="mv-video" playsinline muted></video>
+
+      <div class="card analysis" id="mv-analysis">
+        <h2>Session analysis</h2>
+        <p class="note">Analyses everyone seen since the camera or video started (recorded or not), or CSV files you saved earlier. Manual labels count over rule labels.</p>
+        <div class="row">
+          <button id="an-run" class="primary">Analyse this session</button>
+          <label class="btn">Open CSV files<input id="an-file" type="file" accept=".csv,text/csv" multiple hidden></label>
+          <button id="an-export" disabled>Download summary CSV</button>
+        </div>
+        <div class="row">
+          <label class="field">Alert when sitting longer than
+            <select id="an-sit"><option value="10">10 min</option><option value="30" selected>30 min</option><option value="60">60 min</option></select>
+          </label>
+          <label class="field">or idle longer than
+            <select id="an-idle"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="30">30 min</option></select>
+          </label>
+        </div>
+        <div id="an-out" hidden>
+          <div class="stats an-stats">
+            <div class="stat"><span class="label">Duration</span><span id="an-dur" class="value">—</span></div>
+            <div class="stat in"><span class="label">People seen</span><span id="an-people" class="value">—</span></div>
+            <div class="stat room"><span class="label">Peak in view</span><span id="an-peak" class="value">—</span></div>
+            <div class="stat"><span class="label">Avg in view</span><span id="an-avg" class="value">—</span></div>
+            <div class="stat in"><span class="label">Active time</span><span id="an-active" class="value">—</span></div>
+            <div class="stat out"><span class="label">Speech</span><span id="an-speech" class="value">—</span></div>
+          </div>
+          <ul id="an-alerts" class="log"></ul>
+          <h3>Activity timeline per person</h3>
+          <canvas id="an-timeline" class="an-chart" width="960" height="160" role="img" aria-label="Activity timeline per person"></canvas>
+          <h3>People in view by activity over time</h3>
+          <canvas id="an-mix" class="an-chart" width="960" height="180" role="img" aria-label="People in view by activity over time"></canvas>
+          <p id="an-legend" class="an-legend"></p>
+          <h3>Where people were</h3>
+          <canvas id="an-heat" class="an-chart" width="960" height="540" role="img" aria-label="Heatmap of positions in the camera view"></canvas>
+          <h3>Per person</h3>
+          <div class="an-table"><table id="an-table"></table></div>
+        </div>
+      </div>
     </section>
 
     <aside class="panel">
@@ -508,8 +546,10 @@
 <script src="js/multi-camera.js?v=3"></script>
 <script src="js/people-registry.js?v=3"></script>
 <script src="js/bag-counter.js?v=3"></script>
-<script src="js/movement-core.js?v=3"></script>
-<script src="js/movement-monitor.js?v=3"></script>
+<script src="js/movement-core.js?v=4"></script>
+<script src="js/movement-analytics.js?v=4"></script>
+<script src="js/movement-monitor.js?v=4"></script>
+<script src="js/movement-report.js?v=4"></script>
 <script src="js/hero.js?v=3"></script>
 </body>
 </html>
