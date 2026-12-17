@@ -14,7 +14,7 @@
 
   const video = $('mv-video'), canvas = $('mv-view'), ctx = canvas.getContext('2d');
   const tracker = new M.PersonTracker();
-  let pose = null, poseLoading = false, stream = null, fileUrl = null, running = false, source = 'camera';
+  let pose = null, poseLoading = null, stream = null, fileUrl = null, running = false, source = 'camera';
   let lastVideoTime = -1, people = [], frame = 0, sens = 1;
   let audio = null, aSum = { pow: 0, voice: 0, n: 0 }, lastAudio = {};
   let recording = false, rows = [], header = '', session = '', part = 1, lastSample = 0, lastSave = 0, uiT = 0;
@@ -23,9 +23,13 @@
   const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
   // ---- pose model
-  async function ensurePose() {
-    if (pose || poseLoading) return;
-    poseLoading = true; setStatus('Loading pose model…');
+  // one shared load: every caller waits for the same download
+  function ensurePose() {
+    if (!pose && !poseLoading) poseLoading = loadPose().finally(() => { poseLoading = null; });
+    return poseLoading;
+  }
+  async function loadPose() {
+    setStatus('Loading pose model…');
     try {
       const { FilesetResolver, PoseLandmarker } = await import(`${TASKS_BASE}/vision_bundle.mjs`);
       const fileset = await FilesetResolver.forVisionTasks(`${TASKS_BASE}/wasm`);
@@ -37,7 +41,7 @@
       setStatus('Running');
     } catch (e) {
       setStatus('Pose tracking could not load: ' + e.message + '. Hosted pages can’t always download the model, so use the downloadable version for this module.', true);
-    } finally { poseLoading = false; }
+    }
   }
 
   // ---- microphone: level (dBFS) and share of energy in the speech band (300–3400 Hz)
@@ -117,7 +121,10 @@
     if (!f) return;
     stopSource();
     try {
-      fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false; await video.play();
+      const url = fileUrl = URL.createObjectURL(f); video.src = url; video.loop = false;
+      await ensurePose();                 // hold the video until the model is ready, so no frames go unanalysed
+      if (fileUrl !== url) return;  // stopped or replaced while the model loaded
+      await video.play();
       $('mv-btnCamera').textContent = 'Stop video';
       started('video');
     } catch (e) { stopSource(); setStatus('Could not play the video: ' + e.message, true); }
