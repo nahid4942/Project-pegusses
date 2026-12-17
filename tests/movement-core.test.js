@@ -79,3 +79,14 @@ test('CSV row matches the header width, with and without landmarks', () => {
     assert.strictEqual(r[h.indexOf('audio_speech')], '1');
   }
 });
+
+test('manual labels go in their own CSV columns and leave the rule labels alone', () => {
+  const { p } = run(20, () => pose(0.5, 0.4));
+  const ctx = { now: 0, session: 's1', source: 'camera', videoTime: null, frame: 1, count: 1 };
+  const col = (r, name) => r.split(',')[M.csvHeader(false).split(',').indexOf(name)];
+  assert.deepStrictEqual(M.csvHeader(true).split(',').slice(0, -2), M.BASE_COLS.concat(M.LM_COLS));  // old columns keep their positions
+  assert.strictEqual(col(M.csvRow(p, ctx, false), 'activity_manual'), '');
+  p.manual.activity = 'writing';
+  const r = M.csvRow(p, ctx, false);
+  assert.deepStrictEqual([col(r, 'activity'), col(r, 'activity_manual'), col(r, 'posture_manual')], ['idle', 'writing', '']);
+});

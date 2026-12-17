@@ -128,7 +128,8 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
       }
       dets.forEach((d, j) => {
         if (usedD.has(j)) return;
-        const p = { id: 'P' + this.next++, firstSeen: t, hist: [], labels: [], time: {}, lastT: t };
+        // manual: labels a person sets by hand (ground truth); '' means not set, so the rule label stands
+        const p = { id: 'P' + this.next++, firstSeen: t, hist: [], labels: [], time: {}, lastT: t, manual: { posture: '', activity: '' } };
         ACTIVITIES.concat(POSTURES).forEach(a => { p.time[a] = 0; });
         this.people.set(p.id, p); this._push(p, d, t, sens);
       });
@@ -165,7 +166,9 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
   const LM_COLS = [];
   for (let i = 0; i < 33; i++) LM_COLS.push(`lm${i}_x`, `lm${i}_y`, `lm${i}_v`);
 
-  function csvHeader(withLandmarks) { return (withLandmarks ? BASE_COLS.concat(LM_COLS) : BASE_COLS).join(','); }
+  // manual labels go last so every older column keeps its position
+  const MANUAL_COLS = ['posture_manual', 'activity_manual'];
+  function csvHeader(withLandmarks) { return (withLandmarks ? BASE_COLS.concat(LM_COLS) : BASE_COLS).concat(MANUAL_COLS).join(','); }
 
   /** One CSV line. ctx: { now (ms), session, source, videoTime, frame, count, audio: { db, voice, speech } } */
   function csvRow(p, ctx, withLandmarks) {
@@ -176,6 +179,7 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
       [r4(f.speed), r4(f.handL), r4(f.handR), r4(f.head), r4(f.headDown), r4(f.thigh), f.handsLow ? 1 : 0,
         r4(a.db), r4(a.voice), a.speech === undefined ? '' : a.speech ? 1 : 0]);
     if (withLandmarks) p.pts.forEach(q => v.push(r4(q[0]), r4(q[1]), r4(q[2])));
+    v.push(p.manual.posture, p.manual.activity);
     return v.join(',');
   }
 

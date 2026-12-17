@@ -157,7 +157,7 @@
     lastAudio = takeAudio();
     if (!recording) return;
     const c = { now: Date.now(), session, source, videoTime: source === 'video' ? video.currentTime : null, frame, count: people.length, audio: lastAudio };
-    const lm = header.split(',').length > M.BASE_COLS.length;
+    const lm = header === M.csvHeader(true);
     people.forEach(p => rows.push(M.csvRow(p, c, lm)));
     const auto = +$('mv-autosave').value;
     if (auto && now - lastSave > auto * 60000) download();
@@ -179,14 +179,34 @@
       : rows.length ? `Paused. ${rows.length} rows (${kb} KB) not yet downloaded.` : 'Not recording.';
     const ul = $('mv-people');
     if (!people.length) { ul.innerHTML = `<li class="empty">${running ? 'No one in view' : 'Camera off'}</li>`; return; }
-    ul.innerHTML = '';
+    // update rows in place: rebuilding them would close a label menu while someone is picking from it
+    const ids = new Set(people.map(p => p.id));
+    [...ul.children].forEach(li => { if (!ids.has(li.dataset.id)) li.remove(); });
     people.forEach(p => {
-      const li = document.createElement('li');
-      const b = document.createElement('b'); b.textContent = `${p.id} · ${p.posture} · ${p.activity}`; b.style.color = COLORS[p.activity];
-      const s = document.createElement('span');
-      s.textContent = M.ACTIVITIES.filter(a => p.time[a] >= 1).map(a => `${a} ${fmt(p.time[a])}`).join(', ');
-      li.append(b, s); ul.appendChild(li);
+      const li = ul.querySelector(`li[data-id="${p.id}"]`) || ul.appendChild(personRow(p));
+      const l = shown(p), b = li.querySelector('b');
+      b.textContent = l.text; b.style.color = COLORS[l.activity];
+      li.querySelector('span').textContent = M.ACTIVITIES.filter(a => p.time[a] >= 1).map(a => `${a} ${fmt(p.time[a])}`).join(', ');
     });
+  }
+  // a manual label wins over the rule label on screen; the CSV keeps both
+  function shown(p) {
+    const m = p.manual, posture = m.posture || p.posture, activity = m.activity || p.activity;
+    return { posture, activity, text: `${p.id} · ${posture} · ${activity}${m.posture || m.activity ? ' ✎' : ''}` };
+  }
+  function personRow(p) {
+    const id = p.id, li = document.createElement('li'); li.dataset.id = id;
+    const row = document.createElement('div'); row.className = 'row';
+    [['posture', M.POSTURES], ['activity', M.ACTIVITIES]].forEach(([key, opts]) => {
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', `${id} ${key} label`);
+      sel.innerHTML = `<option value="">${key}: auto</option>` + opts.map(o => `<option value="${o}">${o}</option>`).join('');
+      sel.value = p.manual[key];                          // a person back in view keeps their label
+      sel.onchange = () => { const p = tracker.people.get(id); if (p) p.manual[key] = sel.value; renderUI(true); };
+      row.appendChild(sel);
+    });
+    li.append(document.createElement('b'), document.createElement('span'), row);
+    return li;
   }
 
   // ---- drawing
@@ -198,7 +218,7 @@
     ctx.restore();
     const X = x => (mir ? 1 - x : x) * w, Y = y => y * h;
     people.forEach(p => {
-      const col = COLORS[p.activity], q = p.pts;
+      const l = shown(p), col = COLORS[l.activity], q = p.pts;
       if ($('mv-skeleton').checked) {
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
         BONES.forEach(([a, b]) => { if (q[a][2] > 0.5 && q[b][2] > 0.5) { ctx.moveTo(X(q[a][0]), Y(q[a][1])); ctx.lineTo(X(q[b][0]), Y(q[b][1])); } });
@@ -208,7 +228,7 @@
       const shW = Math.abs(X(q[11][0]) - X(q[12][0]));
       const head = M.seen(q[0]) ? q[0] : [(q[11][0] + q[12][0]) / 2, (q[11][1] + q[12][1]) / 2 - 0.1];
       const hx = X(head[0]), hy = Y(head[1]) - Math.max(shW, 30) * 0.9;
-      const text = `${p.id} · ${p.posture} · ${p.activity}`;
+      const text = l.text;
       ctx.font = 'bold 16px system-ui, sans-serif';
       const tw = ctx.measureText(text).width + 14;
       const tx = Math.max(2, Math.min(w - tw - 2, hx - tw / 2)), ty = Math.max(4, hy - 28);
