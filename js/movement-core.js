@@ -160,23 +160,26 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
   // ------------------------------------------------------------------ CSV
   const r4 = v => (v === null || v === undefined || Number.isNaN(v) ? '' : Math.round(v * 1e4) / 1e4);
   const BASE_COLS = ['timestamp_iso', 'unix_ms', 'session_id', 'source', 'video_time_s', 'frame', 'person_id',
-    'posture', 'activity', 'confidence', 'posture_manual', 'activity_manual', 'people_in_view', 'center_x', 'center_y', 'bbox_x', 'bbox_y', 'bbox_w', 'bbox_h',
+    'posture', 'activity', 'confidence', 'people_in_view', 'center_x', 'center_y', 'bbox_x', 'bbox_y', 'bbox_w', 'bbox_h',
     'speed', 'hand_motion_left', 'hand_motion_right', 'head_motion', 'head_down', 'thigh_vertical', 'hands_low',
     'audio_db', 'audio_voice_ratio', 'audio_speech'];
   const LM_COLS = [];
   for (let i = 0; i < 33; i++) LM_COLS.push(`lm${i}_x`, `lm${i}_y`, `lm${i}_v`);
 
-  function csvHeader(withLandmarks) { return (withLandmarks ? BASE_COLS.concat(LM_COLS) : BASE_COLS).join(','); }
+  // manual labels go last so every older column keeps its position
+  const MANUAL_COLS = ['posture_manual', 'activity_manual'];
+  function csvHeader(withLandmarks) { return (withLandmarks ? BASE_COLS.concat(LM_COLS) : BASE_COLS).concat(MANUAL_COLS).join(','); }
 
   /** One CSV line. ctx: { now (ms), session, source, videoTime, frame, count, audio: { db, voice, speech } } */
   function csvRow(p, ctx, withLandmarks) {
     const f = p.f, a = ctx.audio || {};
     const c = p.hist[p.hist.length - 1].c;
     const v = [new Date(ctx.now).toISOString(), Math.round(ctx.now), ctx.session, ctx.source, r4(ctx.videoTime), ctx.frame, p.id,
-      p.posture, p.activity, r4(p.conf), p.manual.posture, p.manual.activity, ctx.count, r4(c[0]), r4(c[1])].concat(p.box.map(r4),
+      p.posture, p.activity, r4(p.conf), ctx.count, r4(c[0]), r4(c[1])].concat(p.box.map(r4),
       [r4(f.speed), r4(f.handL), r4(f.handR), r4(f.head), r4(f.headDown), r4(f.thigh), f.handsLow ? 1 : 0,
         r4(a.db), r4(a.voice), a.speech === undefined ? '' : a.speech ? 1 : 0]);
     if (withLandmarks) p.pts.forEach(q => v.push(r4(q[0]), r4(q[1]), r4(q[2])));
+    v.push(p.manual.posture, p.manual.activity);
     return v.join(',');
   }
 

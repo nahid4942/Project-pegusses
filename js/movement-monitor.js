@@ -14,7 +14,7 @@
 
   const video = $('mv-video'), canvas = $('mv-view'), ctx = canvas.getContext('2d');
   const tracker = new M.PersonTracker();
-  let pose = null, poseLoading = false, stream = null, fileUrl = null, running = false, source = 'camera';
+  let pose = null, poseLoading = null, stream = null, fileUrl = null, running = false, source = 'camera';
   let lastVideoTime = -1, people = [], frame = 0, sens = 1;
   let audio = null, aSum = { pow: 0, voice: 0, n: 0 }, lastAudio = {};
   let log = [];   // every sample since the source started, for session analysis
@@ -25,9 +25,13 @@
   const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
   // ---- pose model
-  async function ensurePose() {
-    if (pose || poseLoading) return;
-    poseLoading = true; setStatus('Loading pose model…');
+  // one shared load: every caller waits for the same download
+  function ensurePose() {
+    if (!pose && !poseLoading) poseLoading = loadPose().finally(() => { poseLoading = null; });
+    return poseLoading;
+  }
+  async function loadPose() {
+    setStatus('Loading pose model…');
     try {
       const { FilesetResolver, PoseLandmarker } = await import(`${TASKS_BASE}/vision_bundle.mjs`);
       const fileset = await FilesetResolver.forVisionTasks(`${TASKS_BASE}/wasm`);
@@ -39,7 +43,7 @@
       setStatus('Running');
     } catch (e) {
       setStatus('Pose tracking could not load: ' + e.message + '. Hosted pages can’t always download the model, so use the downloadable version for this module.', true);
-    } finally { poseLoading = false; }
+    }
   }
 
   // ---- microphone: level (dBFS) and share of energy in the speech band (300–3400 Hz)
@@ -119,9 +123,9 @@
     if (!f) return;
     stopSource();
     try {
-      fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false;
+      const url = fileUrl = URL.createObjectURL(f); video.src = url; video.loop = false;
       await ensurePose();                 // hold the video until the model is ready, so no frames go unanalysed
-      if (video.src !== fileUrl) return;  // stopped or replaced while the model loaded
+      if (fileUrl !== url) return;  // stopped or replaced while the model loaded
       await video.play();
       $('mv-btnCamera').textContent = 'Stop video';
       started('video');
@@ -171,7 +175,7 @@
     });
     if (!recording) return;
     const c = { now: Date.now(), session, source, videoTime: source === 'video' ? video.currentTime : null, frame, count: people.length, audio: lastAudio };
-    const lm = header.split(',').length > M.BASE_COLS.length;
+    const lm = header === M.csvHeader(true);
     people.forEach(p => rows.push(M.csvRow(p, c, lm)));
     const auto = +$('mv-autosave').value;
     if (auto && now - lastSave > auto * 60000) download();
@@ -197,7 +201,7 @@
     const ids = new Set(people.map(p => p.id));
     [...ul.children].forEach(li => { if (!ids.has(li.dataset.id)) li.remove(); });
     people.forEach(p => {
-      const li = ul.querySelector(`li[data-id="${p.id}"]`) || ul.appendChild(personRow(p.id));
+      const li = ul.querySelector(`li[data-id="${p.id}"]`) || ul.appendChild(personRow(p));
       const l = shown(p), b = li.querySelector('b');
       b.textContent = l.text; b.style.color = COLORS[l.activity];
       li.querySelector('span').textContent = M.ACTIVITIES.filter(a => p.time[a] >= 1).map(a => `${a} ${fmt(p.time[a])}`).join(', ');
@@ -208,13 +212,14 @@
     const m = p.manual, posture = m.posture || p.posture, activity = m.activity || p.activity;
     return { posture, activity, text: `${p.id} · ${posture} · ${activity}${m.posture || m.activity ? ' ✎' : ''}` };
   }
-  function personRow(id) {
-    const li = document.createElement('li'); li.dataset.id = id;
+  function personRow(p) {
+    const id = p.id, li = document.createElement('li'); li.dataset.id = id;
     const row = document.createElement('div'); row.className = 'row';
     [['posture', M.POSTURES], ['activity', M.ACTIVITIES]].forEach(([key, opts]) => {
       const sel = document.createElement('select');
       sel.setAttribute('aria-label', `${id} ${key} label`);
       sel.innerHTML = `<option value="">${key}: auto</option>` + opts.map(o => `<option value="${o}">${o}</option>`).join('');
+      sel.value = p.manual[key];                          // a person back in view keeps their label
       sel.onchange = () => { const p = tracker.people.get(id); if (p) p.manual[key] = sel.value; renderUI(true); };
       row.appendChild(sel);
     });
