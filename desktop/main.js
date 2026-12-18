@@ -1,7 +1,7 @@
 // peguses desktop: runs the same pages in a window, offline, with camera access and CSVs saved
 // straight to Documents\peguses. MediaPipe code and models are bundled and served locally.
 const { app, BrowserWindow, protocol, net, session, shell, Menu, dialog } = require('electron');
-const path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs'), { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 // online addresses the pages use -> bundled copies
@@ -26,9 +26,42 @@ function inside(base, rel) {
   return file.startsWith(base + path.sep) ? file : null;   // no ../ out of the folder
 }
 
+// Network cameras: app://peguses/cam?u=<address>. Served from the app's own origin so the page can
+// read the pixels (most cameras send no CORS headers). http(s) MJPEG is passed through; rtsp:// is
+// turned into MJPEG by the bundled ffmpeg, which stops when the page drops the stream.
+function camera(u) {
+  let src;
+  try { src = new URL(u); } catch { return new Response('Bad camera address', { status: 400 }); }
+  if (src.protocol === 'http:' || src.protocol === 'https:') {
+    const headers = {};
+    if (src.username || src.password) {   // fetch refuses addresses with user:pass@, so send them as Basic auth
+      headers.authorization = 'Basic ' + Buffer.from(decodeURIComponent(src.username) + ':' + decodeURIComponent(src.password)).toString('base64');
+      src.username = ''; src.password = '';
+    }
+    return net.fetch(src.href, { headers, bypassCustomProtocolHandlers: true })
+      .then(r => new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'image/jpeg' } }))
+      .catch(e => new Response(String(e.message || e), { status: 502 }));
+  }
+  if (src.protocol !== 'rtsp:' && src.protocol !== 'rtsps:') return new Response('Unsupported camera address', { status: 400 });
+  const bin = require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
+  const ff = spawn(bin, ['-hide_banner', '-loglevel', 'error', '-rtsp_transport', 'tcp', '-i', u, '-an',
+    '-vf', "fps=10,scale='min(960,iw)':-2", '-q:v', '6', '-f', 'mpjpeg', '-boundary_tag', 'ffmpeg', 'pipe:1'], { windowsHide: true });
+  const body = new ReadableStream({
+    start(ctl) {
+      ff.stdout.on('data', d => { try { ctl.enqueue(new Uint8Array(d)); } catch { ff.kill(); } });
+      ff.on('close', () => { try { ctl.close(); } catch { /* already closed */ } });
+      ff.on('error', e => { try { ctl.error(e); } catch { /* already closed */ } });
+    },
+    cancel() { ff.kill(); },
+  });
+  return new Response(body, { headers: { 'content-type': 'multipart/x-mixed-replace;boundary=ffmpeg' } });
+}
+
 app.whenReady().then(() => {
   protocol.handle('app', req => {
-    const file = inside(ROOT, new URL(req.url).pathname);
+    const url = new URL(req.url);
+    if (url.pathname === '/cam') return camera(url.searchParams.get('u'));
+    const file = inside(ROOT, url.pathname);
     return file ? serve(file) : new Response('Forbidden', { status: 403 });
   });
   protocol.handle('https', req => {

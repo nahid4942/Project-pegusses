@@ -70,9 +70,35 @@
   function stop(c) {
     if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
     if (c.url) URL.revokeObjectURL(c.url);
+    if (c.img) { c.img.onload = c.img.onerror = null; c.img.removeAttribute('src'); c.img = null; }   // ends the network stream
     c.stream = null; c.url = null; c.video.srcObject = null; c.video.removeAttribute('src'); setLive(c, false);
   }
+  // network camera: an MJPEG (or snapshot) http address, or rtsp:// in the desktop app, which
+  // converts it and serves it from its own origin so the page may read the pixels
+  var DESKTOP = location.protocol === 'app:';
+  function startNet(c, url) {
+    stop(c);
+    if (!/^(https?|rtsp|rtsps):\/\//i.test(url)) { c.note.textContent = 'Use an address that starts with rtsp://, http:// or https://.'; return; }
+    if (/^rtsps?:/i.test(url) && !DESKTOP) { c.note.textContent = 'RTSP cameras work only in the desktop app. In a browser, use the camera\u2019s HTTP (MJPEG) address.'; return; }
+    var img = new Image(); c.img = img;
+    if (!DESKTOP) img.crossOrigin = 'anonymous';
+    c.note.textContent = 'Connecting\u2026';
+    img.onload = function () {
+      if (c.img !== img) return;
+      try { c.pctx.drawImage(img, 0, 0, 1, 1); c.pctx.getImageData(0, 0, 1, 1); }
+      catch (e) { stop(c); c.note.textContent = 'This camera doesn\u2019t allow web pages to read its picture. Use the desktop app for it.'; return; }
+      c.det = new Detector(PW, PH); c.trk = new Tracker();   // an MJPEG stream loads once, on its first frame
+      setLive(c, true);
+      c.note.textContent = c.line ? 'Running.' : 'Click door point 1, point 2, then a point inside the room.';
+    };
+    img.onerror = function () { if (c.img === img) { stop(c); c.note.textContent = 'Could not connect. Check the address, user name and password, and that this computer can reach the camera.' +
+      (DESKTOP ? '' : ' Many cameras also block web pages from reading them; the desktop app works around that.'); } };
+    img.src = DESKTOP ? 'app://peguses/cam?u=' + encodeURIComponent(url) : url;
+    try { localStorage.setItem('cam-url-' + c.id, url.replace(/\/\/[^/@]*@/, '//')); } catch (e) { /* ignore */ }   // remembered without user name and password
+  }
   async function start(c) {
+    var url = c.urlIn.value.trim();
+    if (url) { startNet(c, url); return; }
     try {
       stop(c);
       var id = c.sel.value;
@@ -98,6 +124,7 @@
     el.innerHTML = '<div class="camwrap"><span class="tag">OFFLINE</span><canvas width="320" height="180"></canvas></div>' +
       '<div class="camrow"><b>' + cn(c.id) + '</b><span class="camcount">IN 0 \u00b7 OUT 0</span></div>' +
       '<select></select>' +
+      '<input class="camurl" type="text" placeholder="Network camera address (optional): rtsp://\u2026 or http://\u2026" spellcheck="false">' +
       '<div class="row"><button class="camsurf">Surface</button><button class="camsurfx">Clear</button><label class="check"><input class="camheat" type="checkbox" checked> Heat</label></div>' +
       '<div class="row dims"><label>Width (m)<input class="camw" type="number" min="0.5" step="0.1" value="4"></label><label>Depth (m)<input class="camd" type="number" min="0.5" step="0.1" value="3"></label></div>' +
       '<canvas class="camfloor" width="240" height="180" hidden></canvas><p class="note camstat"></p>' +
@@ -105,6 +132,8 @@
       '<p class="note camnote">Start the camera, then click door point 1, point 2 and a point inside the room.</p>';
     c.el = el; c.cv = el.querySelector('canvas'); c.ctx = c.cv.getContext('2d');
     c.tag = el.querySelector('.tag'); c.countEl = el.querySelector('.camcount'); c.note = el.querySelector('.camnote'); c.sel = el.querySelector('select');
+    c.urlIn = el.querySelector('.camurl');
+    try { c.urlIn.value = localStorage.getItem('cam-url-' + c.id) || ''; } catch (e) { /* ignore */ }
     c.fcv = el.querySelector('.camfloor'); c.stat = el.querySelector('.camstat'); c.heatOn = el.querySelector('.camheat'); c.dw = el.querySelector('.camw'); c.dd = el.querySelector('.camd');
     el.querySelector('.camsurf').onclick = function () { c.surfClicks = []; c.surfNorm = null; c.surface = null; c.fcv.hidden = true; c.mode = 'surface'; c.note.textContent = 'Click the 4 corners of a floor area, then set its real width and depth in metres.'; };
     el.querySelector('.camsurfx').onclick = function () { c.surfClicks = []; c.surfNorm = null; c.surface = null; c.fcv.hidden = true; if (c.mode === 'surface') c.mode = null; };
@@ -193,7 +222,7 @@
   });
   function draw(c, tracks) {
     var x = c.ctx, w = c.cv.width, h = c.cv.height, k = w / PW;
-    x.drawImage(c.video, 0, 0, w, h);
+    x.drawImage(c.img || c.video, 0, 0, w, h);
     if (c.heatOn.checked) heatDraw(c);
     surfDraw(c);
     var pts = c.line ? [c.line.a, c.line.b, c.line.inside] : c.clicks;
@@ -203,8 +232,8 @@
     (tracks || []).forEach(function (t) { x.strokeRect(t.box[0] * k, t.box[1] * k, t.box[2] * k, t.box[3] * k); x.fillText(window.PegusesPeople ? PegusesPeople.label(c.id, t.id) : '#' + t.id, t.box[0] * k, t.box[1] * k - 3); });
   }
   function step(c) {
-    var v = c.video;
-    if (v.readyState < 2 || v.paused) return;
+    var v = c.img || c.video;
+    if (c.img ? !c.img.naturalWidth || c.tag.textContent !== 'LIVE' : v.readyState < 2 || v.paused) return;
     var now = performance.now();
     if (now - c.last < 66) return;
     c.last = now;
@@ -214,7 +243,7 @@
     if (c.surface && $('ignoreOutside').checked) dets = dets.filter(function (d) { return c.surface.inside(d.pt); });
     var tracks = c.trk.update(dets, PH);
     c.frame++;
-    if (window.PegusesPeople) PegusesPeople.update(c.id, tracks, c.frame, c.video, new Date().toLocaleTimeString());
+    if (window.PegusesPeople) PegusesPeople.update(c.id, tracks, c.frame, v, new Date().toLocaleTimeString());
     for (var i = 0; i < c.heat.length; i++) { c.heat[i] = c.heat[i] * 0.998 + res.mask[i]; if (c.heat[i] > c.heatMax) c.heatMax = c.heat[i]; }
     var zone = null, inZone = null;
     if (c.surface && !res.warming) {
