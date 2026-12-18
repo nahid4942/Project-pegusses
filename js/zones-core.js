@@ -24,7 +24,7 @@
       const old = new Map(this.zones.map(z => [z.name, z]));
       this.zones = defs.map(d => {
         const z = old.get(d.name);
-        if (z && JSON.stringify(z.pts) === JSON.stringify(d.pts)) { z.limit = d.limit; return z; }
+        if (z && JSON.stringify(z.pts) === JSON.stringify(d.pts)) { z.limit = d.limit || 0; return z; }
         return this._fresh(d);
       });
     }

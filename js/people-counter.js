@@ -1491,7 +1491,7 @@ if (typeof document !== 'undefined') {
   const znEvents = [];
   const znNow = () => (isFile ? video.currentTime : performance.now() / 1000);
   const znStamp = () => (isFile ? fmtTime(video.currentTime) : new Date().toLocaleTimeString());
-  const fmtDur = s => (s < 60 ? s.toFixed(1) + ' s' : (r => Math.floor(r / 60) + ' min ' + (r % 60) + ' s')(Math.round(s)));
+  const fmtDur = s => (Math.round(s * 10) < 600 ? s.toFixed(1) + ' s' : (r => Math.floor(r / 60) + ' min ' + (r % 60) + ' s')(Math.round(s)));
   const csvCell = s => (/[",\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : s);
   let lastZnRender = 0, lastZnTick = 0;
 

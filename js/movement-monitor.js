@@ -109,6 +109,7 @@
     ensurePose();
   }
   async function startCamera() {
+    unlockAudio();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Camera API unavailable. Open this page from http://localhost or https.', true); return; }
     stopSource();
     const id = $('mv-cameraSelect').value, wantMic = $('mv-mic').checked;
@@ -124,6 +125,7 @@
   }
   async function loadFile(f) {
     if (!f) return;
+    unlockAudio();
     stopSource();
     try {
       const url = fileUrl = URL.createObjectURL(f); video.src = url; video.loop = false;
@@ -233,6 +235,10 @@
   // ---- fall alerts
   const FALL_COLOR = '#f85149';
   let alarmCtx = null;
+  // browsers only let sound start from a click, so make the alarm's audio ready when a source is picked
+  function unlockAudio() {
+    try { alarmCtx = alarmCtx || new (window.AudioContext || window.webkitAudioContext)(); alarmCtx.resume().catch(() => {}); } catch { /* no audio */ }
+  }
   function alarm(force) {
     if (!force && !$('mv-fallSound').checked) return;
     try {
