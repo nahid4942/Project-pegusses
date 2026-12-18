@@ -544,16 +544,17 @@ if (typeof document !== 'undefined') {
       : `<li class="in"><b>${esc(r.file)}</b><span>${fmtTime(r.dur)} · IN ${r.in} · OUT ${r.out}${r.done ? '' : ' · stopped early'}</span></li>`).join('')
       || '<li class="empty">Starting…</li>';
   }
-  function batchCsv() {
+  function batchRows() {
     const zones = znDefs.map(z => z.name);
     const head = ['file', 'duration_s', 'frames_analysed', 'finished', 'in', 'out', 'still_inside', 'error']
-      .concat(...zones.map(z => ['entries', 'exits', 'peak', 'avg_stay_s'].map(k => csvCell(`${z} ${k}`))));
-    return [head.join(','), ...batch.rows.map(r => {
-      if (r.error) return [csvCell(r.file), '', '', '', '', '', '', r.error].concat(zones.flatMap(() => ['', '', '', ''])).join(',');
-      const zs = zones.flatMap(n => { const s = r.zones.find(x => x.name === n); return s ? [s.entries, s.exits, s.peak, s.avgStay.toFixed(1)] : ['', '', '', '']; });
-      return [csvCell(r.file), r.dur.toFixed(1), r.frames, r.done ? 'yes' : 'no', r.in, r.out, Math.max(0, r.in - r.out), ''].concat(zs).join(',');
-    })].join('\n');
+      .concat(...zones.map(z => ['entries', 'exits', 'peak', 'avg_stay_s'].map(k => `${z} ${k}`)));
+    return [head, ...batch.rows.map(r => {
+      if (r.error) return [r.file, '', '', '', '', '', '', r.error].concat(zones.flatMap(() => ['', '', '', '']));
+      const zs = zones.flatMap(n => { const s = r.zones.find(x => x.name === n); return s ? [s.entries, s.exits, s.peak, +s.avgStay.toFixed(1)] : ['', '', '', '']; });
+      return [r.file, +r.dur.toFixed(1), r.frames, r.done ? 'yes' : 'no', r.in, r.out, Math.max(0, r.in - r.out), ''].concat(zs);
+    })];
   }
+  const batchCsv = () => batchRows().map(r => r.map(c => csvCell(String(c))).join(',')).join('\n');
   function downloadBatch() {
     const d = batch.started, pad = x => String(x).padStart(2, '0');
     const a = document.createElement('a');
@@ -1691,6 +1692,46 @@ if (typeof document !== 'undefined') {
         s.avgStay.toFixed(1), s.maxStay.toFixed(1), s.totalStay.toFixed(1)].join(','))];
     window.PegusesShare.show('Zone summary (CSV)', rows.join('\n'));
   };
+  // ---- reports (js/report-export.js): one PDF page or one Excel workbook with everything above
+  function reportData() {
+    const T = window.PegusesMerge ? PegusesMerge.totals() : { in: counter.in, out: counter.out };
+    const evs = window.PegusesMerge ? PegusesMerge.list().map(m => [m.time, m.dir, m.cams.map(c => 'Cam ' + c).join(' + ')])
+      : events.map(e => [e.time, e.dir, 'Cam 1']);
+    const zs = zm.stats(znNow());
+    return {
+      kv: [['Source', isFile ? fileName : stream ? 'Live camera' : 'None'], ['In', T.in], ['Out', T.out], ['Still inside', Math.max(0, T.in - T.out)],
+        ['Cameras', window.PegusesMerge ? PegusesMerge.cameras() : 1], ['Zones', zs.length],
+        ['Crowd alerts', znEvents.filter(e => e.type === 'crowd').length], ['Poster viewers', $('at-on').checked ? `${aStat.viewers} of ${aStat.passers}` : 'off']],
+      events: [['Time', 'Direction', 'Seen by'], ...evs],
+      zones: [['Zone', 'Inside now', 'Crowd limit', 'Entries', 'Exits', 'Peak', 'Average stay (s)', 'Longest stay (s)'],
+        ...zs.map(s => [s.name, s.now, s.limit || '', s.entries, s.exits, s.peak, +s.avgStay.toFixed(1), +s.maxStay.toFixed(1)])],
+      zoneEvents: [['Time', 'Zone', 'Event', 'Person', 'Stay (s)', 'People', 'Limit'],
+        ...znEvents.map(e => [e.time, e.zone, e.type, e.who, e.stay === undefined ? '' : +e.stay.toFixed(1), e.count === undefined ? '' : e.count, e.limit || ''])],
+      folder: batch && batch.rows.length ? batchRows() : null,
+    };
+  }
+  const last200 = rows => (rows.length > 201 ? [rows[0], ...rows.slice(-200)] : rows);
+  $('pc-reportPdf').onclick = async () => {
+    const d = reportData();
+    try {
+      const where = await window.PegusesReport.pdf('peguses-people-report', 'People counter report', [
+        { heading: 'Summary', kv: d.kv },
+        { heading: 'View', image: running && canvas.width ? canvas.toDataURL('image/jpeg', 0.85) : null },
+        { heading: 'Zones', table: d.zones },
+        { heading: 'Door events', table: last200(d.events), note: d.events.length > 201 ? `Last 200 of ${d.events.length - 1}; the Excel report has all.` : '' },
+        { heading: 'Zone events', table: last200(d.zoneEvents), note: d.zoneEvents.length > 201 ? `Last 200 of ${d.zoneEvents.length - 1}; the Excel report has all.` : '' },
+      ].concat(d.folder ? [{ heading: 'Folder analysis', table: d.folder }] : []));
+      setStatus(where ? 'Report saved to ' + where : 'Choose “Save as PDF” in the print window.');
+    } catch (e) { setStatus('Could not make the PDF: ' + e.message, true); }
+  };
+  $('pc-reportXlsx').onclick = () => {
+    const d = reportData();
+    const file = window.PegusesReport.excel('peguses-people-report', [{ name: 'Summary', rows: [['Measure', 'Value'], ...d.kv] },
+      { name: 'Door events', rows: d.events }, { name: 'Zones', rows: d.zones }, { name: 'Zone events', rows: d.zoneEvents }]
+      .concat(d.folder ? [{ name: 'Folder analysis', rows: d.folder }] : []));
+    setStatus('Excel report downloaded: ' + file);
+  };
+
   zm.setZones(znDefs);
   znRender();
   clips = window.PegusesClips.attach({ canvas, ul: $('pc-clips'), player: $('pc-clipPlayer'), auto: $('pc-clipAuto'), on: $('pc-clipOn'), name: 'people' });

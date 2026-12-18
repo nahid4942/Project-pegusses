@@ -419,7 +419,7 @@
   window.addEventListener('peguses:leave', e => { if (e.detail === 'movement' && running) stopSource(); });
 
   // for the session analysis panel (movement-report.js)
-  window.MovementMonitor = { samples: () => log, view: canvas, colors: COLORS, mirrored: () => $('mv-mirror').checked };
+  window.MovementMonitor = { samples: () => log, view: canvas, colors: COLORS, mirrored: () => $('mv-mirror').checked, falls: () => fallLog, bags: () => bagLog };
 
   renderUI(true); listCameras(); loop();
 })();

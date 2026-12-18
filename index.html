@@ -61,7 +61,7 @@
       <div class="lower" id="lower">
         <div class="card"><h2>Other modules</h2><div class="thumbs"><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a></div></div>
       </div>
-      <div class="actions"><button id="actReset">Reset counts</button><button id="actExport" class="primary">Export events</button></div>
+      <div class="actions"><button id="actReset">Reset counts</button><button id="pc-reportPdf">Report (PDF)</button><button id="pc-reportXlsx">Report (Excel)</button><button id="actExport" class="primary">Export events</button></div>
     </section>
 
     <aside class="panel">
@@ -471,6 +471,8 @@
           <button id="an-run" class="primary">Analyse this session</button>
           <label class="btn">Open CSV files<input id="an-file" type="file" accept=".csv,text/csv" multiple hidden></label>
           <button id="an-export" disabled>Download summary CSV</button>
+          <button id="an-pdf" disabled>Report (PDF)</button>
+          <button id="an-xlsx" disabled>Report (Excel)</button>
         </div>
         <div class="row">
           <label class="field">Alert when sitting longer than
@@ -609,21 +611,22 @@
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/zones-core.js?v=1"></script>
 <script src="js/clip-recorder.js?v=1"></script>
-<script src="js/people-counter.js?v=6"></script>
+<script src="js/report-export.js?v=1"></script>
+<script src="js/people-counter.js?v=7"></script>
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>
 <script src="js/router.js?v=3"></script>
 <script src="js/dashboard.js?v=3"></script>
-<script src="js/multi-camera.js?v=4"></script>
+<script src="js/multi-camera.js?v=5"></script>
 <script src="js/people-registry.js?v=4"></script>
 <script src="js/bag-counter.js?v=3"></script>
 <script src="js/left-object-core.js?v=1"></script>
 <script src="js/reid-core.js?v=1"></script>
 <script src="js/movement-core.js?v=8"></script>
 <script src="js/movement-analytics.js?v=5"></script>
-<script src="js/movement-monitor.js?v=9"></script>
-<script src="js/movement-report.js?v=5"></script>
+<script src="js/movement-monitor.js?v=10"></script>
+<script src="js/movement-report.js?v=6"></script>
 <script src="js/hero.js?v=3"></script>
 </body>
 </html>

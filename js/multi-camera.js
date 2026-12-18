@@ -36,7 +36,7 @@
     cams.forEach(function (c) { c.cnt.reset(); c.in = 0; c.out = 0; c.trk = new Tracker(); c.heat.fill(0); c.heatMax = 1; c.floorHeat.fill(0); c.floorMax = 1; });
     tiles(); render();
   }
-  window.PegusesMerge = { add: add, render: render, totals: totals, reset: reset };
+  window.PegusesMerge = { add: add, render: render, totals: totals, reset: reset, list: function () { return merged; }, cameras: function () { return cams.length + 1; } };
   $('exportCsv').onclick = function () {
     var rows = ['time,direction,cameras,confirmed_by_multiple'];
     merged.forEach(function (m) { rows.push(m.time + ',' + m.dir + ',' + m.cams.map(cn).join('+') + ',' + (m.cams.length > 1)); });

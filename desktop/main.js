@@ -57,10 +57,32 @@ function camera(u) {
   return new Response(body, { headers: { 'content-type': 'multipart/x-mixed-replace;boundary=ffmpeg' } });
 }
 
+// Reports: the page posts a finished HTML page; it is printed to PDF in a hidden window with
+// scripts off, saved to Documents\peguses and opened.
+async function savePdf(html, name) {
+  const dir = path.join(app.getPath('documents'), 'peguses');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, path.basename(name || 'report.pdf').replace(/[^\w.-]+/g, '_'));
+  const tmp = path.join(app.getPath('temp'), `peguses-report-${Date.now()}.html`);
+  fs.writeFileSync(tmp, html);
+  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
+  try {
+    await w.loadFile(tmp);
+    fs.writeFileSync(file, await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true }));
+    shell.openPath(file);
+    return Response.json({ path: file });
+  } catch (e) {
+    return new Response(String(e.message || e), { status: 500 });
+  } finally {
+    w.destroy(); fs.rmSync(tmp, { force: true });
+  }
+}
+
 app.whenReady().then(() => {
-  protocol.handle('app', req => {
+  protocol.handle('app', async req => {
     const url = new URL(req.url);
     if (url.pathname === '/cam') return camera(url.searchParams.get('u'));
+    if (url.pathname === '/pdf' && req.method === 'POST') return savePdf(await req.text(), url.searchParams.get('name'));
     const file = inside(ROOT, url.pathname);
     return file ? serve(file) : new Response('Forbidden', { status: 403 });
   });
