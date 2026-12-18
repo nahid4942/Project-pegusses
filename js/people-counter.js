@@ -1542,6 +1542,9 @@ if (typeof document !== 'undefined') {
         beep();
         $('evtTitle').textContent = `${e.zone}: ${e.count} people, limit ${e.limit}`;
         $('evtTitle').parentNode.className = 'evt-head out';
+      } else if (e.type === 'clear') {
+        $('evtTitle').textContent = `${e.zone}: back under limit (${e.count} of ${e.limit})`;
+        $('evtTitle').parentNode.className = 'evt-head in';
       }
     }
     znRenderLog();

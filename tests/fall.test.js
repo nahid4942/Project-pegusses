@@ -67,3 +67,14 @@ test('a fall is still reported when the pose is missed for a few frames', () => 
 test('torso upside down (head below hips) reads as past horizontal', () => {
   assert.ok(M.torsoTilt(body(0.5, 0.6, 180)) > 90);
 });
+
+test('a pending fall is dropped when the hips go out of view', () => {
+  const tr = new M.PersonTracker(), fd = new M.FallDetector(), ev = [];
+  for (let i = 0; i <= 8 * 15; i++) {
+    const t = i / 15, b = body(0.5, ramp(t, 2, 2.8, 0.5, 0.75), t < 3 ? ramp(t, 2, 2.8, 0, 85) : 55);
+    if (t > 3 && t < 4.5) { b[23][2] = 0; b[24][2] = 0; }            // hips hidden, then seen leaning at 55 degrees
+    ev.push(...fd.update(tr.update([b], t), t));
+  }
+  assert.deepStrictEqual(ev, []);
+});
+
