@@ -14,6 +14,8 @@
 
   const video = $('mv-video'), canvas = $('mv-view'), ctx = canvas.getContext('2d');
   const tracker = new M.PersonTracker();
+  const falls = new M.FallDetector();
+  const fallLog = [];
   let pose = null, poseLoading = null, stream = null, fileUrl = null, running = false, source = 'camera';
   let lastVideoTime = -1, people = [], frame = 0, sens = 1;
   let audio = null, aSum = { pow: 0, voice: 0, n: 0 }, lastAudio = {};
@@ -91,7 +93,7 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
     video.pause(); video.srcObject = null; video.removeAttribute('src');
-    stopAudio(); tracker.reset();
+    stopAudio(); tracker.reset(); falls.reset();
     running = false; people = []; lastVideoTime = -1;
     $('mv-btnCamera').textContent = 'Start camera';
     $('mv-tag').className = 'tag'; $('mv-tag').textContent = 'OFFLINE';
@@ -227,6 +229,37 @@
     return li;
   }
 
+  // ---- fall alerts
+  const FALL_COLOR = '#f85149';
+  let alarmCtx = null;
+  function alarm() {
+    if (!$('mv-fallSound').checked) return;
+    try {
+      alarmCtx = alarmCtx || new AudioContext();
+      for (let i = 0; i < 3; i++) {                        // three short high beeps
+        const o = alarmCtx.createOscillator(), g = alarmCtx.createGain(), at = alarmCtx.currentTime + i * 0.45;
+        o.frequency.value = 1000; g.gain.value = 0.2;
+        o.connect(g); g.connect(alarmCtx.destination); o.start(at); o.stop(at + 0.3);
+      }
+    } catch { /* no audio */ }
+  }
+  const clock = () => (source === 'video' ? fmt(video.currentTime) : new Date().toLocaleTimeString());
+  function onFalls(evs) {
+    if (!evs.length) return;
+    evs.forEach(e => {
+      fallLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id: e.id, type: e.type });
+      if (e.type === 'fall') { alarm(); setStatus(`Fall detected: ${e.id} at ${clock()}`, true); }
+    });
+    $('mv-falls').innerHTML = fallLog.slice(-30).reverse().map(f =>
+      `<li class="${f.type === 'fall' ? 'out' : 'in'}"><b>${f.type === 'fall' ? 'Fall' : 'Got up'}</b><span>${f.id}</span><span>${f.time}</span></li>`).join('');
+  }
+  $('mv-fallExport').onclick = () => {
+    if (!fallLog.length) { setStatus('No falls to export yet.', true); return; }
+    const rows = ['timestamp_iso,source,video_time_s,person_id,event',
+      ...fallLog.map(f => [f.iso, f.source, f.videoTime === null ? '' : f.videoTime.toFixed(2), f.id, f.type].join(','))];
+    window.PegusesShare.show('Falls (CSV)', rows.join('\n'));
+  };
+
   // ---- drawing
   function draw() {
     const w = canvas.width, h = canvas.height, mir = $('mv-mirror').checked;
@@ -236,7 +269,7 @@
     ctx.restore();
     const X = x => (mir ? 1 - x : x) * w, Y = y => y * h;
     people.forEach(p => {
-      const l = shown(p), col = COLORS[l.activity], q = p.pts;
+      const l = shown(p), col = p.fallen ? FALL_COLOR : COLORS[l.activity], q = p.pts;
       if ($('mv-skeleton').checked) {
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
         BONES.forEach(([a, b]) => { if (q[a][2] > 0.5 && q[b][2] > 0.5) { ctx.moveTo(X(q[a][0]), Y(q[a][1])); ctx.lineTo(X(q[b][0]), Y(q[b][1])); } });
@@ -246,7 +279,7 @@
       const shW = Math.abs(X(q[11][0]) - X(q[12][0]));
       const head = M.seen(q[0]) ? q[0] : [(q[11][0] + q[12][0]) / 2, (q[11][1] + q[12][1]) / 2 - 0.1];
       const hx = X(head[0]), hy = Y(head[1]) - Math.max(shW, 30) * 0.9;
-      const text = l.text;
+      const text = p.fallen ? `${p.id} · FALL` : l.text;
       ctx.font = 'bold 16px system-ui, sans-serif';
       const tw = ctx.measureText(text).width + 14;
       const tx = Math.max(2, Math.min(w - tw - 2, hx - tw / 2)), ty = Math.max(4, hy - 28);
@@ -268,7 +301,10 @@
         const r = pose.detectForVideo(video, now);
         const poses = (r.landmarks || []).map(l => l.map(p => [p.x, p.y, p.visibility === undefined ? 1 : p.visibility]));
         // video files use their own clock so fast or paused playback keeps motion speeds right
-        people = tracker.update(poses, source === 'video' ? video.currentTime : now / 1000, sens);
+        const t = source === 'video' ? video.currentTime : now / 1000;
+        people = tracker.update(poses, t, sens);
+        if ($('mv-fallOn').checked) onFalls(falls.update(people, t));
+        else people.forEach(p => { p.fallen = false; });
       } catch (e) { people = []; setStatus('Pose tracking error: ' + e.message, true); }
     }
     if (source === 'camera' || !video.paused) sample(now);   // no rows for a paused or finished video

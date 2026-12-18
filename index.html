@@ -533,6 +533,15 @@
         <p class="note">Wrong label? Pick the right one for that person. It stays until you set it back to auto, shows a ✎ on the video, and is saved in the CSV’s posture_manual and activity_manual columns, alongside the rule labels.</p>
       </div>
 
+      <div class="card" id="mv-fallCard">
+        <h2>Fall alerts</h2>
+        <label class="check"><input id="mv-fallOn" type="checkbox" checked> Watch for falls</label>
+        <label class="check"><input id="mv-fallSound" type="checkbox" checked> Sound an alarm</label>
+        <ul id="mv-falls" class="log"><li class="empty">No falls detected</li></ul>
+        <button id="mv-fallExport">Export falls (CSV)</button>
+        <p class="note">A fall is a quick drop from upright to lying that stays down for 2 seconds. Bending over or sitting down doesn’t count. The person’s hips need to be in view.</p>
+      </div>
+
       <div class="card">
         <h2>Settings</h2>
         <label class="field">People to track
@@ -567,9 +576,9 @@
 <script src="js/multi-camera.js?v=3"></script>
 <script src="js/people-registry.js?v=3"></script>
 <script src="js/bag-counter.js?v=3"></script>
-<script src="js/movement-core.js?v=5"></script>
+<script src="js/movement-core.js?v=6"></script>
 <script src="js/movement-analytics.js?v=5"></script>
-<script src="js/movement-monitor.js?v=5"></script>
+<script src="js/movement-monitor.js?v=6"></script>
 <script src="js/movement-report.js?v=5"></script>
 <script src="js/hero.js?v=3"></script>
 </body>

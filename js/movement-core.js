@@ -157,6 +157,57 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
     }
   }
 
+  // ------------------------------------------------------------------ falls
+  /** Torso angle from vertical in degrees (0 upright, 90 lying). null when shoulders or hips are hidden. */
+  function torsoTilt(pts) {
+    if (![L.lSh, L.rSh, L.lHip, L.rHip].every(i => seen(pts[i]))) return null;
+    const s = mid(pts[L.lSh], pts[L.rSh]), h = mid(pts[L.lHip], pts[L.rHip]);
+    return Math.atan2(Math.abs(s[0] - h[0]), Math.abs(h[1] - s[1])) * 180 / Math.PI;
+  }
+
+  /** A fall: upright, then within dropSec the torso is near horizontal and the hips dropped by
+   * half a torso length (bending over keeps the hips up), then the person stays down for confirmSec.
+   * shortcut: needs hips in view (a fall behind a desk is missed); a trained model would catch more. */
+  class FallDetector {
+    constructor({ dropSec = 1.5, confirmSec = 2, upTilt = 35, downTilt = 60 } = {}) {
+      Object.assign(this, { dropSec, confirmSec, upTilt, downTilt });
+      this.state = new Map();
+    }
+    reset() { this.state.clear(); }
+
+    /** people: tracker output. Returns [{type:'fall'|'recovered', id, t}] and sets p.fallen. */
+    update(people, t) {
+      const events = [];
+      for (const p of people) {
+        let s = this.state.get(p.id);
+        if (!s) this.state.set(p.id, s = { hist: [], cand: null, fallen: false, upSince: null });
+        const tilt = torsoTilt(p.pts);
+        const hipY = tilt === null ? null : (p.pts[L.lHip][1] + p.pts[L.rHip][1]) / 2;
+        const torso = p.hist[p.hist.length - 1].scale;
+        s.hist.push({ t, tilt, hipY });
+        while (s.hist.length > 1 && t - s.hist[0].t > this.dropSec) s.hist.shift();
+        if (tilt === null) { p.fallen = s.fallen; continue; }
+
+        if (s.fallen) {
+          if (tilt < this.upTilt) {
+            if (s.upSince === null) s.upSince = t;
+            else if (t - s.upSince >= 1) { s.fallen = false; s.upSince = null; events.push({ type: 'recovered', id: p.id, t }); }
+          } else s.upSince = null;
+        } else if (s.cand !== null) {
+          if (tilt < this.upTilt) s.cand = null;                       // got straight back up: a bend, not a fall
+          else if (t - s.cand >= this.confirmSec) { s.fallen = true; s.cand = null; events.push({ type: 'fall', id: p.id, t }); }
+        } else if (tilt > this.downTilt) {
+          const up = s.hist.find(h => h.tilt !== null && h.tilt < this.upTilt);
+          if (up && hipY - up.hipY > 0.5 * torso) s.cand = t;
+        }
+        p.fallen = s.fallen;
+      }
+      const ids = new Set(people.map(p => p.id));
+      for (const id of [...this.state.keys()]) if (!ids.has(id) && !this.state.get(id).fallen) this.state.delete(id);
+      return events;
+    }
+  }
+
   // ------------------------------------------------------------------ CSV
   const r4 = v => (v === null || v === undefined || Number.isNaN(v) ? '' : Math.round(v * 1e4) / 1e4);
   const BASE_COLS = ['timestamp_iso', 'unix_ms', 'session_id', 'source', 'video_time_s', 'frame', 'person_id',
@@ -183,7 +234,7 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
     return v.join(',');
   }
 
-  const api = { seen, ACTIVITIES, POSTURES, L, features, classify, thighVertical, headDown, spread, anchor, bbox, PersonTracker, csvHeader, csvRow, BASE_COLS, LM_COLS };
+  const api = { seen, ACTIVITIES, POSTURES, L, features, classify, thighVertical, headDown, spread, anchor, bbox, PersonTracker, FallDetector, torsoTilt, csvHeader, csvRow, BASE_COLS, LM_COLS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.MovementCore = api;
 })();
