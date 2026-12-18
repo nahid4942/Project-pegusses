@@ -61,7 +61,7 @@
           if (isIn) {
             z.here.set(tr.id, { since: since ?? t, last: t });
             z.entries++;
-            events.push({ type: 'enter', zone: z.name, id: tr.id, t });
+            events.push({ type: 'enter', zone: z.name, id: tr.id, t: since ?? t });   // same crossing time as exits
           } else this._exit(z, tr.id, since ?? t, events);
         }
         for (const [id, h] of [...z.here]) {

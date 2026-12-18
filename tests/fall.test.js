@@ -49,3 +49,21 @@ test('slowly lying down (over 4 s) is not a fall', () => {
 test('falling then getting straight back up within the confirm time is not reported', () => {
   assert.deepStrictEqual(run(8, t => [t < 3.5 ? ramp(t, 2, 2.8, 0.5, 0.75) : 0.5, t < 3.5 ? ramp(t, 2, 2.8, 0, 85) : 0]), []);
 });
+
+test('a bend past 60 degrees that settles into a 40 degree lean is not a fall', () => {
+  assert.deepStrictEqual(run(8, t => [ramp(t, 2, 2.8, 0.5, 0.65), t < 2.8 ? ramp(t, 2, 2.8, 0, 70) : ramp(t, 2.8, 3.2, 70, 40)]), []);
+});
+
+test('a fall is still reported when the pose is missed for a few frames', () => {
+  const tr = new M.PersonTracker(), fd = new M.FallDetector(), ev = [];
+  for (let i = 0; i <= 8 * 15; i++) {
+    const t = i / 15, lost = t > 3.5 && t < 3.8;
+    const poses = lost ? [] : [body(0.5, ramp(t, 2, 2.8, 0.5, 0.75), ramp(t, 2, 2.8, 0, 85))];
+    ev.push(...fd.update(tr.update(poses, t), t));
+  }
+  assert.deepStrictEqual(ev.map(e => e.type), ['fall']);
+});
+
+test('torso upside down (head below hips) reads as past horizontal', () => {
+  assert.ok(M.torsoTilt(body(0.5, 0.6, 180)) > 90);
+});

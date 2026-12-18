@@ -102,7 +102,7 @@
     renderUI(true);
   }
   function started(src) {
-    source = src; running = true; log = [];
+    source = src; running = true; log = []; fallLog.length = 0; $('mv-falls').innerHTML = '<li class="empty">No falls detected</li>';
     $('mv-tag').className = 'tag on'; $('mv-tag').textContent = src === 'camera' ? 'LIVE' : 'VIDEO';
     $('mv-hint').classList.add('hidden');
     ensurePose();
@@ -236,6 +236,7 @@
     if (!$('mv-fallSound').checked) return;
     try {
       alarmCtx = alarmCtx || new AudioContext();
+      alarmCtx.resume();                                   // starts suspended when made outside a click
       for (let i = 0; i < 3; i++) {                        // three short high beeps
         const o = alarmCtx.createOscillator(), g = alarmCtx.createGain(), at = alarmCtx.currentTime + i * 0.45;
         o.frequency.value = 1000; g.gain.value = 0.2;
@@ -304,7 +305,7 @@
         const t = source === 'video' ? video.currentTime : now / 1000;
         people = tracker.update(poses, t, sens);
         if ($('mv-fallOn').checked) onFalls(falls.update(people, t));
-        else people.forEach(p => { p.fallen = false; });
+        else { falls.reset(); people.forEach(p => { p.fallen = false; }); }   // nothing carried over to when it's back on
       } catch (e) { people = []; setStatus('Pose tracking error: ' + e.message, true); }
     }
     if (source === 'camera' || !video.paused) sample(now);   // no rows for a paused or finished video

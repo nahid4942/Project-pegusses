@@ -1524,6 +1524,7 @@ if (typeof document !== 'undefined') {
     if (!$('zn-sound').checked) return;
     try {
       beepCtx = beepCtx || new AudioContext();
+      beepCtx.resume();                                    // starts suspended when made outside a click
       const o = beepCtx.createOscillator(), g = beepCtx.createGain();
       o.frequency.value = 880; g.gain.value = 0.15;
       o.connect(g); g.connect(beepCtx.destination);

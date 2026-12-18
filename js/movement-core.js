@@ -162,15 +162,15 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
   function torsoTilt(pts) {
     if (![L.lSh, L.rSh, L.lHip, L.rHip].every(i => seen(pts[i]))) return null;
     const s = mid(pts[L.lSh], pts[L.rSh]), h = mid(pts[L.lHip], pts[L.rHip]);
-    return Math.atan2(Math.abs(s[0] - h[0]), Math.abs(h[1] - s[1])) * 180 / Math.PI;
+    return Math.atan2(Math.abs(s[0] - h[0]), h[1] - s[1]) * 180 / Math.PI;   // over 90 = head below hips
   }
 
   /** A fall: upright, then within dropSec the torso is near horizontal and the hips dropped by
    * half a torso length (bending over keeps the hips up), then the person stays down for confirmSec.
    * shortcut: needs hips in view (a fall behind a desk is missed); a trained model would catch more. */
   class FallDetector {
-    constructor({ dropSec = 1.5, confirmSec = 2, upTilt = 35, downTilt = 60 } = {}) {
-      Object.assign(this, { dropSec, confirmSec, upTilt, downTilt });
+    constructor({ dropSec = 1.5, confirmSec = 2, upTilt = 35, downTilt = 60, stayTilt = 50, forgetSec = 3 } = {}) {
+      Object.assign(this, { dropSec, confirmSec, upTilt, downTilt, stayTilt, forgetSec });
       this.state = new Map();
     }
     reset() { this.state.clear(); }
@@ -181,6 +181,7 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
       for (const p of people) {
         let s = this.state.get(p.id);
         if (!s) this.state.set(p.id, s = { hist: [], cand: null, fallen: false, upSince: null });
+        s.lastT = t;
         const tilt = torsoTilt(p.pts);
         const hipY = tilt === null ? null : (p.pts[L.lHip][1] + p.pts[L.rHip][1]) / 2;
         const torso = p.hist[p.hist.length - 1].scale;
@@ -194,7 +195,7 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
             else if (t - s.upSince >= 1) { s.fallen = false; s.upSince = null; events.push({ type: 'recovered', id: p.id, t }); }
           } else s.upSince = null;
         } else if (s.cand !== null) {
-          if (tilt < this.upTilt) s.cand = null;                       // got straight back up: a bend, not a fall
+          if (tilt < this.stayTilt) s.cand = null;                     // back up or only leaning: a bend, not a fall
           else if (t - s.cand >= this.confirmSec) { s.fallen = true; s.cand = null; events.push({ type: 'fall', id: p.id, t }); }
         } else if (tilt > this.downTilt) {
           const up = s.hist.find(h => h.tilt !== null && h.tilt < this.upTilt);
@@ -202,8 +203,8 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
         }
         p.fallen = s.fallen;
       }
-      const ids = new Set(people.map(p => p.id));
-      for (const id of [...this.state.keys()]) if (!ids.has(id) && !this.state.get(id).fallen) this.state.delete(id);
+      // a person missed for a few frames keeps their state; the tracker gives anyone gone longer a new id
+      for (const [id, s] of [...this.state]) if (t - s.lastT > this.forgetSec) this.state.delete(id);
       return events;
     }
   }
