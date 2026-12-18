@@ -322,7 +322,7 @@ if (typeof document !== 'undefined') {
   let PW = PROC_W, PH = 90;
   let heat = null, heatMax = 1;
   let floorHeat = new Float32Array(G * G), floorMax = 1;
-  let stream = null, running = false;
+  let stream = null, running = false, clips = null;
   let isFile = false, analyzing = false, fileUrl = null, fileName = '', seeking = false;
   let frameNo = 0, lastFpsT = performance.now(), fpsFrames = 0, fps = 0;
   let mode = null;                 // null | 'line' | 'surface' (what the next clicks do)
@@ -380,6 +380,7 @@ if (typeof document !== 'undefined') {
 
   function stopStream() {
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    if (clips) clips.stop();
   }
 
   async function startCamera() {
@@ -907,6 +908,7 @@ if (typeof document !== 'undefined') {
 
   function loop() {
     requestAnimationFrame(loop);
+    if (running && !analyzing && clips) clips.tick();   // keeps ticking while paused so a clip can finish
     if (!running || analyzing || video.readyState < 2 || (video.paused && !stream)) return;
     processFrame();
   }
@@ -1541,6 +1543,7 @@ if (typeof document !== 'undefined') {
       if (znEvents.length > 20000) znEvents.splice(0, 5000);   // shortcut: oldest events drop after 20k; export regularly on long runs
       if (e.type === 'crowd') {
         beep();
+        if (clips && !analyzing) clips.trigger(`Crowd ${e.zone}`);
         $('evtTitle').textContent = `${e.zone}: ${e.count} people, limit ${e.limit}`;
         $('evtTitle').parentNode.className = 'evt-head out';
       } else if (e.type === 'clear') {
@@ -1634,6 +1637,7 @@ if (typeof document !== 'undefined') {
   };
   zm.setZones(znDefs);
   znRender();
+  clips = window.PegusesClips.attach({ canvas, ul: $('pc-clips'), player: $('pc-clipPlayer'), auto: $('pc-clipAuto'), on: $('pc-clipOn'), name: 'people' });
 
   window.addEventListener('peguses:leave', e => {
     if (e.detail === 'people') { analyzing = false; stopStream(); video.pause(); video.srcObject = null; running = false; isFile = false; $('videoCard').hidden = true; }

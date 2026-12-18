@@ -93,7 +93,7 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
     video.pause(); video.srcObject = null; video.removeAttribute('src');
-    stopAudio(); tracker.reset(); falls.reset(); leftObj = null;
+    stopAudio(); tracker.reset(); falls.reset(); leftObj = null; clips.stop();
     running = false; people = []; lastVideoTime = -1;
     $('mv-btnCamera').textContent = 'Start camera';
     $('mv-tag').className = 'tag'; $('mv-tag').textContent = 'OFFLINE';
@@ -256,7 +256,7 @@
     if (!evs.length) return;
     evs.forEach(e => {
       fallLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id: e.id, type: e.type });
-      if (e.type === 'fall') { alarm(); setStatus(`Fall detected: ${e.id} at ${clock()}`, true); }
+      if (e.type === 'fall') { alarm(); clips.trigger(`Fall ${e.id}`); setStatus(`Fall detected: ${e.id} at ${clock()}`, true); }
     });
     $('mv-falls').innerHTML = fallLog.slice(-30).reverse().map(f =>
       `<li class="${f.type === 'fall' ? 'out' : 'in'}"><b>${f.type === 'fall' ? 'Fall' : 'Got up'}</b><span>${f.id}</span><span>${f.time}</span></li>`).join('');
@@ -267,6 +267,9 @@
       ...fallLog.map(f => [f.iso, f.source, f.videoTime === null ? '' : f.videoTime.toFixed(2), f.id, f.type].join(','))];
     window.PegusesShare.show('Falls (CSV)', rows.join('\n'));
   };
+
+  // ---- event clips: a short video around each fall or bag alert (js/clip-recorder.js)
+  const clips = window.PegusesClips.attach({ canvas, ul: $('mv-clips'), player: $('mv-clipPlayer'), auto: $('mv-clipAuto'), on: $('mv-clipOn'), name: 'movement' });
 
   // ---- unattended bags: still new objects with nobody near (js/left-object-core.js)
   const BAG_W = 160;
@@ -290,6 +293,7 @@
       bagLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id: e.id, type: e.type });
       if (e.type === 'unattended') {
         if ($('mv-bagSound').checked) alarm(true);
+        clips.trigger(`Bag ${e.id}`);
         setStatus(`Unattended bag ${e.id} at ${clock()}`, true);
       }
     });
@@ -365,6 +369,7 @@
   function loop() {
     requestAnimationFrame(loop);
     if (!running || video.readyState < 2) return;
+    clips.tick();
     const now = performance.now();
     readAudio();
     if (pose && video.currentTime !== lastVideoTime) {

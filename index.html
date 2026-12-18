@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>peguses</title>
 <link rel="preload" href="fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=4">
+<link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -137,6 +137,15 @@
           <button id="zn-export">Export events</button>
           <button id="zn-summary">Export summary</button>
         </div>
+      </div>
+
+      <div class="card" id="pc-clipCard">
+        <h2>Event clips</h2>
+        <label class="check"><input id="pc-clipOn" type="checkbox" checked> Record a clip around each crowd alert</label>
+        <label class="check"><input id="pc-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <ul id="pc-clips" class="log"><li class="empty">No clips yet</li></ul>
+        <video id="pc-clipPlayer" class="clip-player" controls playsinline hidden></video>
+        <p class="note">Each clip has about 5 to 10 seconds before the alert and 5 seconds after, as shown on screen. Alerts close together go into one clip. The page keeps the last 20; press Save to keep one. In the desktop app clips save to Documents\peguses.</p>
       </div>
 
       <div class="card">
@@ -552,6 +561,15 @@
         <p class="note">A fall is a quick drop from upright to lying that stays down for 2 seconds. Bending over or sitting down doesn’t count. The person’s hips need to be in view.</p>
       </div>
 
+      <div class="card" id="mv-clipCard">
+        <h2>Event clips</h2>
+        <label class="check"><input id="mv-clipOn" type="checkbox" checked> Record a clip around each fall or bag alert</label>
+        <label class="check"><input id="mv-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <ul id="mv-clips" class="log"><li class="empty">No clips yet</li></ul>
+        <video id="mv-clipPlayer" class="clip-player" controls playsinline hidden></video>
+        <p class="note">Each clip has about 5 to 10 seconds before the alert and 5 seconds after, as shown on screen. Alerts close together go into one clip. The page keeps the last 20; press Save to keep one. In the desktop app clips save to Documents\peguses.</p>
+      </div>
+
       <div class="card">
         <h2>Settings</h2>
         <label class="field">People to track
@@ -571,13 +589,14 @@
       </div>
 
       <div class="card">
-        <p class="note">Labels come from body-pose rules, so treat them as weak labels to check before training. Only numbers are saved: no video frames and no audio. Tell people in the space that they are being recorded and get their consent.</p>
+        <p class="note">Labels come from body-pose rules, so treat them as weak labels to check before training. The CSV holds only numbers: no video frames and no audio. Event clips are short videos of the view, kept only if you save them. Tell people in the space that they are being recorded and get their consent.</p>
       </div>
     </aside>
   </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/zones-core.js?v=1"></script>
-<script src="js/people-counter.js?v=4"></script>
+<script src="js/clip-recorder.js?v=1"></script>
+<script src="js/people-counter.js?v=5"></script>
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>
@@ -589,7 +608,7 @@
 <script src="js/left-object-core.js?v=1"></script>
 <script src="js/movement-core.js?v=7"></script>
 <script src="js/movement-analytics.js?v=5"></script>
-<script src="js/movement-monitor.js?v=7"></script>
+<script src="js/movement-monitor.js?v=8"></script>
 <script src="js/movement-report.js?v=5"></script>
 <script src="js/hero.js?v=3"></script>
 </body>

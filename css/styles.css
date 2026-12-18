@@ -391,3 +391,4 @@ input[type="range"] { width: 100%; }
 .zn-list label { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--ink-soft); }
 .zn-list input { width: 3.5em; padding: 2px 4px; }
 .zn-list li.over b, .zn-list li.over div span { color: var(--out); font-weight: 700; }
+.clip-player { width: 100%; margin-top: 8px; border-radius: 6px; background: #000; }
