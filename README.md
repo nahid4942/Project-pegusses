@@ -17,6 +17,16 @@ The interface is styled like a measuring instrument: light panels around dark ca
 | Hand signs | `#signs` | Yes, MediaPipe hand landmarker |
 | Emotions | `#emotions` | Yes, MediaPipe face landmarker |
 | Movement monitor | `#movement` | Yes, MediaPipe pose landmarker |
+| Face recognition | `#faces` | Yes, face-api (SSD MobileNet, landmarks, face descriptors) |
+
+### Face recognition
+Finds people from your own photo database in a live camera or a video, marks them and pulls up their record.
+
+- **Person database:** name, record ID, notes and one or more photos (or "Add from camera"). Adding the same name again adds photos to that person. Stored in this browser's IndexedDB (or the desktop app's), never uploaded. Back up / Restore moves it as one JSON file.
+- **Matching:** each face gets a 128-number descriptor and is compared with every stored photo. Known faces get a green box with name and match %, others are boxed as Unknown. Match strictness sets the distance limit (0.6 loose to 0.4 very strict).
+- **Matches:** a person counts as a new sighting after being out of view for the set time (30 s default). Each sighting keeps the face as seen, the full view, the time and the video time. Clicking one opens the record with both photos side by side, all sightings, and **Save report (PDF)**. **Export CSV** lists all matches. An event clip is recorded around each match.
+- Only enroll people who agreed or where you have a legal basis. A match is a likeness, not proof.
+- Code: `js/face-core.js` (matching and sighting rules, tested) and `js/face-recognition.js` (page). The desktop app bundles face-api and its three models, so it works offline.
 
 ### 1. People counter
 Counts people walking through a doorway or past a line, from a camera or a video file.
@@ -105,7 +115,7 @@ Then open http://localhost:8000. Any static server works (`npx serve`, VS Code L
 
 To publish, host the folder on GitHub Pages or any HTTPS static host. No build step is needed.
 
-**Internet access:** the hand-signs, emotions, movement-monitor and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
+**Internet access:** face recognition loads face-api 1.7.15 and its models from jsDelivr. The hand-signs, emotions, movement-monitor and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
 
 **Browser:** a recent Chrome, Edge, Firefox or Safari with `getUserMedia` and Canvas 2D. A webcam, or a recorded video file, is required.
 
@@ -128,6 +138,8 @@ Project-pegusses/
     ├── multi-camera.js     # extra cameras and the merged feed
     ├── people-registry.js  # new-person IDs, thumbnails, time frames
     ├── bag-counter.js      # conveyor / processing-line bag counter
+    ├── face-core.js        # face matching and sighting rules (no DOM)
+    ├── face-recognition.js # face recognition page: person database, camera/video, matches, records
     ├── movement-core.js    # movement monitor logic: person IDs, pose features, activity rules, CSV (no DOM)
     └── movement-monitor.js # movement monitor page: camera, mic, pose model, tags, recording
 tests/
