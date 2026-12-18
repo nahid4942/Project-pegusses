@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>peguses</title>
 <link rel="preload" href="fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=3">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -61,7 +62,7 @@
       <div class="lower" id="lower">
         <div class="card"><h2>Other modules</h2><div class="thumbs"><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a></div></div>
       </div>
-      <div class="actions"><button id="actReset">Reset counts</button><button id="actExport" class="primary">Export events</button></div>
+      <div class="actions"><button id="actReset">Reset counts</button><button id="pc-reportPdf">Report (PDF)</button><button id="pc-reportXlsx">Report (Excel)</button><button id="actExport" class="primary">Export events</button></div>
     </section>
 
     <aside class="panel">
@@ -80,7 +81,19 @@
         <div class="row">
           <button id="startCam" class="primary">Start camera</button>
           <label class="btn">Load video<input id="fileInput" type="file" accept="video/*" hidden></label>
+          <label class="btn">Analyze a folder<input id="batchInput" type="file" webkitdirectory multiple hidden></label>
         </div>
+      </div>
+
+      <div class="card" id="batchCard" hidden>
+        <h2>Folder analysis</h2>
+        <p id="bt-now" class="note"></p>
+        <ul id="bt-list" class="log"></ul>
+        <div class="row">
+          <button id="bt-stop">Stop</button>
+          <button id="bt-csv">Download summary (CSV)</button>
+        </div>
+        <p class="note">Each video is analysed with the door line, zones and analysis rate set now. The summary downloads when the folder is done; in the desktop app it goes to Documents\peguses.</p>
       </div>
 
       <div class="card" id="videoCard" hidden>
@@ -117,6 +130,36 @@
           <button id="redrawLine">Redraw line</button>
           <button id="resetCounts">Reset counts</button>
         </div>
+      </div>
+
+      <div class="card" id="zonesCard">
+        <h2>Zones</h2>
+        <div class="row dims">
+          <label>Name<input id="zn-name" type="text" maxlength="24" placeholder="Zone 1"></label>
+          <label>Crowd limit<input id="zn-limit" type="number" min="0" step="1" value="0"></label>
+        </div>
+        <div class="row">
+          <button id="zn-draw">Draw zone</button>
+          <button id="zn-finish" hidden>Finish zone</button>
+        </div>
+        <ul id="zn-table" class="zn-list"></ul>
+        <label class="check"><input id="zn-sound" type="checkbox" checked> Beep when a zone is over its limit</label>
+        <p class="note">Click 3 or more corners around an area, then click the first corner again (or press Finish). Crowd limit 0 means no limit. Each zone counts people entering and leaving, how many are inside now, and how long they stay.</p>
+        <ul id="zn-log" class="log"><li class="empty">No zone events yet</li></ul>
+        <div class="row">
+          <button id="zn-export">Export events</button>
+          <button id="zn-summary">Export summary</button>
+        </div>
+      </div>
+
+      <div class="card" id="pc-clipCard">
+        <h2>Event clips</h2>
+        <label class="check"><input id="pc-clipOn" type="checkbox" checked> Record a clip around each crowd alert</label>
+        <label class="check"><input id="pc-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <label class="check"><input id="pc-blur" type="checkbox"> Blur faces in clips and reports</label>
+        <ul id="pc-clips" class="log"><li class="empty">No clips yet</li></ul>
+        <video id="pc-clipPlayer" class="clip-player" controls playsinline hidden></video>
+        <p class="note">Each clip has about 5 to 10 seconds before the alert and 5 seconds after, as shown on screen. Alerts close together go into one clip. The page keeps the last 20; press Save to keep one. In the desktop app clips save to Documents\peguses.</p>
       </div>
 
       <div class="card">
@@ -430,6 +473,8 @@
           <button id="an-run" class="primary">Analyse this session</button>
           <label class="btn">Open CSV files<input id="an-file" type="file" accept=".csv,text/csv" multiple hidden></label>
           <button id="an-export" disabled>Download summary CSV</button>
+          <button id="an-pdf" disabled>Report (PDF)</button>
+          <button id="an-xlsx" disabled>Report (Excel)</button>
         </div>
         <div class="row">
           <label class="field">Alert when sitting longer than
@@ -513,6 +558,35 @@
         <p class="note">Wrong label? Pick the right one for that person. It stays until you set it back to auto, shows a ✎ on the video, and is saved in the CSV’s posture_manual and activity_manual columns, alongside the rule labels.</p>
       </div>
 
+      <div class="card" id="mv-bagCard">
+        <h2>Unattended bags</h2>
+        <label class="check"><input id="mv-bagOn" type="checkbox" checked> Watch for bags left alone</label>
+        <label class="field">Alert after (seconds alone)<input id="mv-bagSec" type="number" min="5" max="3600" step="5" value="30"></label>
+        <label class="check"><input id="mv-bagSound" type="checkbox" checked> Sound an alarm</label>
+        <ul id="mv-bags" class="log"><li class="empty">No unattended bags</li></ul>
+        <button id="mv-bagExport">Export bag alerts (CSV)</button>
+        <p class="note">Anything new that is put down and stays still counts as a bag. It turns red once nobody has been near it for the time above. Press “It’s fine” to make an object part of the scene. Keep the camera still: moving it restarts the learning.</p>
+      </div>
+
+      <div class="card" id="mv-fallCard">
+        <h2>Fall alerts</h2>
+        <label class="check"><input id="mv-fallOn" type="checkbox" checked> Watch for falls</label>
+        <label class="check"><input id="mv-fallSound" type="checkbox" checked> Sound an alarm</label>
+        <ul id="mv-falls" class="log"><li class="empty">No falls detected</li></ul>
+        <button id="mv-fallExport">Export falls (CSV)</button>
+        <p class="note">A fall is a quick drop from upright to lying that stays down for 2 seconds. Bending over or sitting down doesn’t count. The person’s hips need to be in view.</p>
+      </div>
+
+      <div class="card" id="mv-clipCard">
+        <h2>Event clips</h2>
+        <label class="check"><input id="mv-clipOn" type="checkbox" checked> Record a clip around each fall or bag alert</label>
+        <label class="check"><input id="mv-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <label class="check"><input id="mv-blur" type="checkbox"> Blur faces in clips and reports</label>
+        <ul id="mv-clips" class="log"><li class="empty">No clips yet</li></ul>
+        <video id="mv-clipPlayer" class="clip-player" controls playsinline hidden></video>
+        <p class="note">Each clip has about 5 to 10 seconds before the alert and 5 seconds after, as shown on screen. Alerts close together go into one clip. The page keeps the last 20; press Save to keep one. In the desktop app clips save to Documents\peguses.</p>
+      </div>
+
       <div class="card">
         <h2>Settings</h2>
         <label class="field">People to track
@@ -527,29 +601,35 @@
         <label class="slider">Motion sensitivity <output id="mv-sensOut">Medium</output>
           <input id="mv-sens" type="range" min="1" max="5" step="1" value="3">
         </label>
+        <label class="field">Keep a person’s ID when out of view for (seconds)<input id="mv-keep" type="number" min="0" max="300" step="5" value="20"></label>
         <label class="check"><input id="mv-skeleton" type="checkbox" checked> Show body skeleton</label>
         <label class="check"><input id="mv-mirror" type="checkbox"> Mirror image</label>
       </div>
 
       <div class="card">
-        <p class="note">Labels come from body-pose rules, so treat them as weak labels to check before training. Only numbers are saved: no video frames and no audio. Tell people in the space that they are being recorded and get their consent.</p>
+        <p class="note">Labels come from body-pose rules, so treat them as weak labels to check before training. The CSV holds only numbers: no video frames and no audio. Event clips are short videos of the view, kept only if you save them. Tell people in the space that they are being recorded and get their consent.</p>
       </div>
     </aside>
   </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
-<script src="js/people-counter.js?v=3"></script>
+<script src="js/zones-core.js?v=1"></script>
+<script src="js/clip-recorder.js?v=2"></script>
+<script src="js/report-export.js?v=1"></script>
+<script src="js/people-counter.js?v=8"></script>
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>
 <script src="js/router.js?v=3"></script>
 <script src="js/dashboard.js?v=3"></script>
-<script src="js/multi-camera.js?v=3"></script>
-<script src="js/people-registry.js?v=3"></script>
+<script src="js/multi-camera.js?v=5"></script>
+<script src="js/people-registry.js?v=4"></script>
 <script src="js/bag-counter.js?v=3"></script>
-<script src="js/movement-core.js?v=5"></script>
+<script src="js/left-object-core.js?v=1"></script>
+<script src="js/reid-core.js?v=1"></script>
+<script src="js/movement-core.js?v=9"></script>
 <script src="js/movement-analytics.js?v=5"></script>
-<script src="js/movement-monitor.js?v=5"></script>
-<script src="js/movement-report.js?v=5"></script>
+<script src="js/movement-monitor.js?v=11"></script>
+<script src="js/movement-report.js?v=7"></script>
 <script src="js/hero.js?v=3"></script>
 </body>
 </html>

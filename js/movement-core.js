@@ -106,11 +106,14 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
 
   /** Matches poses to stable person IDs (P1, P2, …) and keeps per-person history and labels. */
   class PersonTracker {
-    constructor({ maxGap = 1.5 } = {}) { this.people = new Map(); this.next = 1; this.maxGap = maxGap; }
-    reset() { this.people.clear(); this.next = 1; }
+    // keepSec: how long someone out of view keeps their ID for when they come back (needs lookOf)
+    constructor({ maxGap = 1.5, keepSec = 0 } = {}) { this.people = new Map(); this.next = 1; this.maxGap = maxGap; this.keepSec = keepSec; this.lost = []; }
+    reset() { this.people.clear(); this.next = 1; this.lost = []; }
 
-    /** poses: array of 33-landmark arrays [x, y, visibility]. t in seconds. Returns visible people. */
-    update(poses, t, sens = 1) {
+    /** poses: array of 33-landmark arrays [x, y, visibility]. t in seconds. Returns visible people.
+     * lookOf(pts): optional clothing colour signature (js/reid-core.js) used to give IDs back. */
+    update(poses, t, sens = 1, lookOf = null) {
+      const R = lookOf && this.keepSec > 0 ? (typeof module !== 'undefined' && module.exports ? require('./reid-core.js') : window.PegusesReid) : null;
       const dets = poses.filter(p => seen(p[L.lSh]) && seen(p[L.rSh])).map(pts => Object.assign({ pts }, anchor(pts)));
       const pairs = [];
       for (const [id, p] of this.people) {
@@ -124,16 +127,40 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
       const usedP = new Set(), usedD = new Set();
       for (const [, id, j] of pairs) {
         if (usedP.has(id) || usedD.has(j)) continue;
-        usedP.add(id); usedD.add(j); this._push(this.people.get(id), dets[j], t, sens);
+        usedP.add(id); usedD.add(j);
+        const p = this.people.get(id);
+        if (R) { const v = lookOf(dets[j].pts); if (v) p.look = R.blend(p.look, v); }
+        this._push(p, dets[j], t, sens);
       }
       dets.forEach((d, j) => {
         if (usedD.has(j)) return;
-        // manual: labels a person sets by hand (ground truth); '' means not set, so the rule label stands
-        const p = { id: 'P' + this.next++, firstSeen: t, hist: [], labels: [], time: {}, lastT: t, manual: { posture: '', activity: '' } };
-        ACTIVITIES.concat(POSTURES).forEach(a => { p.time[a] = 0; });
-        this.people.set(p.id, p); this._push(p, d, t, sens);
+        let p = null, v = null;
+        if (R && (v = lookOf(d.pts))) {
+          // someone who just left view, or left a while ago, who looks the same and could have walked here
+          const cands = [...this.people.values()].filter(q => !usedP.has(q.id) && q.look && q.lastT < t)
+            .map(q => ({ p: q, look: q.look, pos: q.hist[q.hist.length - 1].c, t: q.lastT })).concat(this.lost);
+          const i = R.best(cands, v, d.c, t);
+          if (i >= 0) {
+            p = cands[i].p; usedP.add(p.id);
+            this.lost = this.lost.filter(l => l.p !== p);
+            p.hist = []; p.labels = []; p.lastT = t; this.people.set(p.id, p);   // no motion measured across the gap
+            p.returns = (p.returns || 0) + 1; p.look = R.blend(p.look, v);
+          }
+        }
+        if (!p) {
+          // manual: labels a person sets by hand (ground truth); '' means not set, so the rule label stands
+          p = { id: 'P' + this.next++, firstSeen: t, hist: [], labels: [], time: {}, lastT: t, manual: { posture: '', activity: '' }, look: v };
+          ACTIVITIES.concat(POSTURES).forEach(a => { p.time[a] = 0; });
+          this.people.set(p.id, p);
+        }
+        this._push(p, d, t, sens);
       });
-      for (const [id, p] of this.people) if (t - p.lastT > this.maxGap) this.people.delete(id);
+      for (const [id, p] of this.people) {
+        if (t - p.lastT <= this.maxGap) continue;
+        this.people.delete(id);
+        if (R && p.look) this.lost.push({ p, look: p.look, pos: p.hist[p.hist.length - 1].c, t: p.lastT });
+      }
+      this.lost = this.lost.filter(l => t - l.t <= this.keepSec && t >= l.t);
       return [...this.people.values()].filter(p => p.lastT === t);
     }
 
@@ -154,6 +181,77 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
       const [activity, conf] = vote('a'), [posture] = vote('s');
       if (p.activity) { p.time[p.activity] += dt; p.time[p.posture] += dt; }
       p.activity = activity; p.posture = posture; p.conf = conf; p.pts = d.pts; p.box = bbox(d.pts); p.lastT = t;
+    }
+  }
+
+  /** Head box [x, y, w, h] in pixels of a W x H picture, from the face points, or above the
+   * shoulders when the face is hidden (for blurring faces). null when neither is in view. */
+  function headBox(pts, W, H) {
+    const px = p => [p[0] * W, p[1] * H];
+    const face = pts.slice(0, 11).filter(seen).map(px);
+    const shW = seen(pts[L.lSh]) && seen(pts[L.rSh]) ? dist(px(pts[L.lSh]), px(pts[L.rSh])) : 0;
+    if (face.length) {
+      const xs = face.map(p => p[0]), ys = face.map(p => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const s = Math.max((Math.max(...xs) - Math.min(...xs)) * 1.8, shW * 0.8, 12);
+      return [cx - s / 2, cy - s * 0.6, s, s * 1.25];
+    }
+    if (!shW) return null;
+    const m = mid(px(pts[L.lSh]), px(pts[L.rSh]));
+    return [m[0] - shW * 0.5, m[1] - shW * 1.2, shW, shW * 1.2];
+  }
+
+  // ------------------------------------------------------------------ falls
+  /** Torso angle from vertical in degrees (0 upright, 90 lying). null when shoulders or hips are hidden. */
+  function torsoTilt(pts) {
+    if (![L.lSh, L.rSh, L.lHip, L.rHip].every(i => seen(pts[i]))) return null;
+    const s = mid(pts[L.lSh], pts[L.rSh]), h = mid(pts[L.lHip], pts[L.rHip]);
+    return Math.atan2(Math.abs(s[0] - h[0]), h[1] - s[1]) * 180 / Math.PI;   // over 90 = head below hips
+  }
+
+  /** A fall: upright, then within dropSec the torso is near horizontal and the hips dropped by
+   * half a torso length (bending over keeps the hips up), then the person stays down for confirmSec.
+   * shortcut: needs hips in view (a fall behind a desk is missed); a trained model would catch more. */
+  class FallDetector {
+    constructor({ dropSec = 1.5, confirmSec = 2, upTilt = 35, downTilt = 60, stayTilt = 50, forgetSec = 3 } = {}) {
+      Object.assign(this, { dropSec, confirmSec, upTilt, downTilt, stayTilt, forgetSec });
+      this.state = new Map();
+    }
+    reset() { this.state.clear(); }
+
+    /** people: tracker output. Returns [{type:'fall'|'recovered', id, t}] and sets p.fallen. */
+    update(people, t) {
+      const events = [];
+      for (const p of people) {
+        let s = this.state.get(p.id);
+        if (!s) this.state.set(p.id, s = { hist: [], cand: null, fallen: false, upSince: null });
+        s.lastT = t;
+        const tilt = torsoTilt(p.pts);
+        const hipY = tilt === null ? null : (p.pts[L.lHip][1] + p.pts[L.rHip][1]) / 2;
+        const torso = p.hist[p.hist.length - 1].scale;
+        s.hist.push({ t, tilt, hipY });
+        while (s.hist.length > 1 && t - s.hist[0].t > this.dropSec) s.hist.shift();
+        // hips hidden: a short gap keeps a pending fall, a longer one drops it (no evidence they stayed down)
+        if (tilt === null) { if (s.cand !== null && t - s.seenT > 0.5) s.cand = null; s.upSince = null; p.fallen = s.fallen; continue; }
+        s.seenT = t;
+
+        if (s.fallen) {
+          if (tilt < this.upTilt) {
+            if (s.upSince === null) s.upSince = t;
+            else if (t - s.upSince >= 1) { s.fallen = false; s.upSince = null; events.push({ type: 'recovered', id: p.id, t }); }
+          } else s.upSince = null;
+        } else if (s.cand !== null) {
+          if (tilt < this.stayTilt) s.cand = null;                     // back up or only leaning: a bend, not a fall
+          else if (t - s.cand >= this.confirmSec) { s.fallen = true; s.cand = null; events.push({ type: 'fall', id: p.id, t }); }
+        } else if (tilt > this.downTilt) {
+          const up = s.hist.find(h => h.tilt !== null && h.tilt < this.upTilt);
+          if (up && hipY - up.hipY > 0.5 * torso) s.cand = t;
+        }
+        p.fallen = s.fallen;
+      }
+      // a person missed for a few frames keeps their state; the tracker gives anyone gone longer a new id
+      for (const [id, s] of [...this.state]) if (t - s.lastT > this.forgetSec) this.state.delete(id);
+      return events;
     }
   }
 
@@ -183,7 +281,7 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
     return v.join(',');
   }
 
-  const api = { seen, ACTIVITIES, POSTURES, L, features, classify, thighVertical, headDown, spread, anchor, bbox, PersonTracker, csvHeader, csvRow, BASE_COLS, LM_COLS };
+  const api = { seen, ACTIVITIES, POSTURES, L, features, classify, thighVertical, headDown, spread, anchor, bbox, headBox, PersonTracker, FallDetector, torsoTilt, csvHeader, csvRow, BASE_COLS, LM_COLS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.MovementCore = api;
 })();

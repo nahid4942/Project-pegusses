@@ -13,7 +13,9 @@
   const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [7, 0], [0, 8]];
 
   const video = $('mv-video'), canvas = $('mv-view'), ctx = canvas.getContext('2d');
-  const tracker = new M.PersonTracker();
+  const tracker = new M.PersonTracker({ keepSec: +$('mv-keep').value || 0 });
+  const falls = new M.FallDetector();
+  const fallLog = [];
   let pose = null, poseLoading = null, stream = null, fileUrl = null, running = false, source = 'camera';
   let lastVideoTime = -1, people = [], frame = 0, sens = 1;
   let audio = null, aSum = { pow: 0, voice: 0, n: 0 }, lastAudio = {};
@@ -91,7 +93,7 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
     video.pause(); video.srcObject = null; video.removeAttribute('src');
-    stopAudio(); tracker.reset();
+    stopAudio(); tracker.reset(); falls.reset(); leftObj = null; clips.stop();
     running = false; people = []; lastVideoTime = -1;
     $('mv-btnCamera').textContent = 'Start camera';
     $('mv-tag').className = 'tag'; $('mv-tag').textContent = 'OFFLINE';
@@ -100,12 +102,14 @@
     renderUI(true);
   }
   function started(src) {
-    source = src; running = true; log = [];
+    source = src; running = true; log = []; fallLog.length = 0; $('mv-falls').innerHTML = '<li class="empty">No falls detected</li>';
+    bagLog.length = 0; renderBags();
     $('mv-tag').className = 'tag on'; $('mv-tag').textContent = src === 'camera' ? 'LIVE' : 'VIDEO';
     $('mv-hint').classList.add('hidden');
     ensurePose();
   }
   async function startCamera() {
+    unlockAudio();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Camera API unavailable. Open this page from http://localhost or https.', true); return; }
     stopSource();
     const id = $('mv-cameraSelect').value, wantMic = $('mv-mic').checked;
@@ -121,6 +125,7 @@
   }
   async function loadFile(f) {
     if (!f) return;
+    unlockAudio();
     stopSource();
     try {
       const url = fileUrl = URL.createObjectURL(f); video.src = url; video.loop = false;
@@ -227,6 +232,126 @@
     return li;
   }
 
+  // ---- fall alerts
+  const FALL_COLOR = '#f85149';
+  let alarmCtx = null;
+  // browsers only let sound start from a click, so make the alarm's audio ready when a source is picked
+  function unlockAudio() {
+    try { alarmCtx = alarmCtx || new (window.AudioContext || window.webkitAudioContext)(); alarmCtx.resume().catch(() => {}); } catch { /* no audio */ }
+  }
+  function alarm(force) {
+    if (!force && !$('mv-fallSound').checked) return;
+    try {
+      alarmCtx = alarmCtx || new (window.AudioContext || window.webkitAudioContext)();
+      alarmCtx.resume().catch(() => {});   // starts suspended when made outside a click
+      for (let i = 0; i < 3; i++) {                        // three short high beeps
+        const o = alarmCtx.createOscillator(), g = alarmCtx.createGain(), at = alarmCtx.currentTime + i * 0.45;
+        o.frequency.value = 1000; g.gain.value = 0.2;
+        o.connect(g); g.connect(alarmCtx.destination); o.start(at); o.stop(at + 0.3);
+      }
+    } catch { /* no audio */ }
+  }
+  const clock = () => (source === 'video' ? fmt(video.currentTime) : new Date().toLocaleTimeString());
+  function onFalls(evs) {
+    if (!evs.length) return;
+    evs.forEach(e => {
+      fallLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id: e.id, type: e.type });
+      if (e.type === 'fall') { alarm(); clips.trigger(`Fall ${e.id}`); setStatus(`Fall detected: ${e.id} at ${clock()}`, true); }
+    });
+    $('mv-falls').innerHTML = fallLog.slice(-30).reverse().map(f =>
+      `<li class="${f.type === 'fall' ? 'out' : 'in'}"><b>${f.type === 'fall' ? 'Fall' : 'Got up'}</b><span>${f.id}</span><span>${f.time}</span></li>`).join('');
+  }
+  $('mv-fallExport').onclick = () => {
+    if (!fallLog.length) { setStatus('No falls to export yet.', true); return; }
+    const rows = ['timestamp_iso,source,video_time_s,person_id,event',
+      ...fallLog.map(f => [f.iso, f.source, f.videoTime === null ? '' : f.videoTime.toFixed(2), f.id, f.type].join(','))];
+    window.PegusesShare.show('Falls (CSV)', rows.join('\n'));
+  };
+
+  // ---- event clips: a short video around each fall or bag alert (js/clip-recorder.js)
+  const clips = window.PegusesClips.attach({ canvas, ul: $('mv-clips'), player: $('mv-clipPlayer'), auto: $('mv-clipAuto'), on: $('mv-clipOn'), name: 'movement',
+    blur: $('mv-blur'), heads: () => people.map(p => {
+      const b = M.headBox(p.pts, canvas.width, canvas.height);
+      return b && $('mv-mirror').checked ? [canvas.width - b[0] - b[2], b[1], b[2], b[3]] : b;
+    }).filter(Boolean) });
+
+  // ---- unattended bags: still new objects with nobody near (js/left-object-core.js)
+  const BAG_W = 160;
+  const bagCv = document.createElement('canvas'), bagCtx = bagCv.getContext('2d', { willReadFrequently: true });
+  let leftObj = null, bagGray = null, bagRender = 0;
+  const bagLog = [];
+  function bagTick(t) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    const bh = Math.round(BAG_W * vh / vw);
+    if (!leftObj || leftObj.h !== bh) {
+      bagCv.width = BAG_W; bagCv.height = bh; bagGray = new Float32Array(BAG_W * bh);
+      leftObj = new window.PegusesLeftObject.LeftObjectDetector(BAG_W, bh);
+    }
+    leftObj.alertSec = Math.max(5, +$('mv-bagSec').value || 30);
+    bagCtx.drawImage(video, 0, 0, BAG_W, bh);
+    const d = bagCtx.getImageData(0, 0, BAG_W, bh).data;
+    for (let i = 0, j = 0; i < bagGray.length; i++, j += 4) bagGray[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    const evs = leftObj.process(bagGray, t, people.map(p => p.box));
+    evs.forEach(e => {
+      bagLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id: e.id, type: e.type });
+      if (e.type === 'unattended') {
+        if ($('mv-bagSound').checked) alarm(true);
+        clips.trigger(`Bag ${e.id}`);
+        setStatus(`Unattended bag ${e.id} at ${clock()}`, true);
+      }
+    });
+    if (evs.length || performance.now() - bagRender > 1000) renderBags();
+  }
+  const BAG_TEXT = { unattended: 'Left alone', attended: 'Someone back', removed: 'Taken away', fine: 'Marked fine' };
+  function renderBags() {
+    bagRender = performance.now();
+    const ul = $('mv-bags'), live = leftObj ? leftObj.objects.filter(o => o.alerted) : [];
+    const rows = live.map(o => `<li class="out"><b>${o.id} alone</b><span>${fmt(leftObj.lastT - o.aloneSince)}</span><button class="small" data-bag="${o.id}">It’s fine</button></li>`)
+      .concat(bagLog.slice(-30).reverse().map(b => `<li class="${b.type === 'unattended' ? 'out' : 'in'}"><b>${BAG_TEXT[b.type]}</b><span>${b.id}</span><span>${b.time}</span></li>`));
+    ul.innerHTML = rows.length ? rows.join('') : '<li class="empty">No unattended bags</li>';
+  }
+  $('mv-bags').addEventListener('click', e => {
+    const id = e.target.dataset && e.target.dataset.bag;
+    if (!id || !leftObj) return;
+    leftObj.absorb(id);
+    bagLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id, type: 'fine' });
+    renderBags();
+  });
+  $('mv-bagExport').onclick = () => {
+    if (!bagLog.length) { setStatus('No bag alerts to export yet.', true); return; }
+    const rows = ['timestamp_iso,source,video_time_s,object_id,event',
+      ...bagLog.map(b => [b.iso, b.source, b.videoTime === null ? '' : b.videoTime.toFixed(2), b.id, b.type].join(','))];
+    window.PegusesShare.show('Unattended bag alerts (CSV)', rows.join('\n'));
+  };
+  function drawBags(X, Y, mir) {
+    if (!leftObj) return;
+    ctx.font = 'bold 14px system-ui, sans-serif'; ctx.lineWidth = 3;
+    leftObj.objects.forEach(o => {
+      if (!o.id) return;                                   // not alone long enough to show yet
+      const [bx, by, bw, bh] = o.box, x0 = Math.min(X(bx), X(bx + bw)), w = Math.abs(X(bx + bw) - X(bx));
+      const col = o.alerted ? '#f85149' : '#d29922';
+      ctx.strokeStyle = col; ctx.setLineDash(o.alerted ? [] : [6, 4]);
+      ctx.strokeRect(x0, Y(by), w, Y(by + bh) - Y(by)); ctx.setLineDash([]);
+      const label = o.alerted ? `${o.id} UNATTENDED` : `${o.id} alone ${fmt(leftObj.lastT - o.aloneSince)}`;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x0, Y(by) - 20, ctx.measureText(label).width + 8, 18);
+      ctx.fillStyle = col; ctx.fillText(label, x0 + 4, Y(by) - 6);
+    });
+  }
+
+  // clothing colours from shoulders to knees (js/reid-core.js), so people who come back keep their ID
+  const TORSO = [[0.05, 0.5], [0.55, 1]];
+  function clothes(q) {
+    const L = M.L;
+    if (![L.lSh, L.rSh, L.lHip, L.rHip].every(i => M.seen(q[i]))) return null;
+    const xs = [q[L.lSh][0], q[L.rSh][0], q[L.lHip][0], q[L.rHip][0]];
+    const top = Math.min(q[L.lSh][1], q[L.rSh][1]), hip = (q[L.lHip][1] + q[L.rHip][1]) / 2;
+    const knees = [q[L.lKnee], q[L.rKnee]].filter(M.seen);
+    const bottom = knees.length ? Math.max(...knees.map(k => k[1])) : hip + (hip - top) * 0.9;
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    return window.PegusesReid.lookIn(video, [x0, top, x1 - x0, Math.min(1, bottom) - top], TORSO);
+  }
+
   // ---- drawing
   function draw() {
     const w = canvas.width, h = canvas.height, mir = $('mv-mirror').checked;
@@ -235,8 +360,9 @@
     ctx.drawImage(video, 0, 0, w, h);
     ctx.restore();
     const X = x => (mir ? 1 - x : x) * w, Y = y => y * h;
+    drawBags(X, Y, mir);
     people.forEach(p => {
-      const l = shown(p), col = COLORS[l.activity], q = p.pts;
+      const l = shown(p), col = p.fallen ? FALL_COLOR : COLORS[l.activity], q = p.pts;
       if ($('mv-skeleton').checked) {
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
         BONES.forEach(([a, b]) => { if (q[a][2] > 0.5 && q[b][2] > 0.5) { ctx.moveTo(X(q[a][0]), Y(q[a][1])); ctx.lineTo(X(q[b][0]), Y(q[b][1])); } });
@@ -246,7 +372,7 @@
       const shW = Math.abs(X(q[11][0]) - X(q[12][0]));
       const head = M.seen(q[0]) ? q[0] : [(q[11][0] + q[12][0]) / 2, (q[11][1] + q[12][1]) / 2 - 0.1];
       const hx = X(head[0]), hy = Y(head[1]) - Math.max(shW, 30) * 0.9;
-      const text = l.text;
+      const text = p.fallen ? `${p.id} · FALL` : l.text;
       ctx.font = 'bold 16px system-ui, sans-serif';
       const tw = ctx.measureText(text).width + 14;
       const tx = Math.max(2, Math.min(w - tw - 2, hx - tw / 2)), ty = Math.max(4, hy - 28);
@@ -260,6 +386,7 @@
   function loop() {
     requestAnimationFrame(loop);
     if (!running || video.readyState < 2) return;
+    clips.tick();
     const now = performance.now();
     readAudio();
     if (pose && video.currentTime !== lastVideoTime) {
@@ -268,7 +395,11 @@
         const r = pose.detectForVideo(video, now);
         const poses = (r.landmarks || []).map(l => l.map(p => [p.x, p.y, p.visibility === undefined ? 1 : p.visibility]));
         // video files use their own clock so fast or paused playback keeps motion speeds right
-        people = tracker.update(poses, source === 'video' ? video.currentTime : now / 1000, sens);
+        const t = source === 'video' ? video.currentTime : now / 1000;
+        people = tracker.update(poses, t, sens, clothes);
+        if ($('mv-fallOn').checked) onFalls(falls.update(people, t));
+        else { falls.reset(); people.forEach(p => { p.fallen = false; }); }   // nothing carried over to when it's back on
+        if ($('mv-bagOn').checked) bagTick(t); else leftObj = null;
       } catch (e) { people = []; setStatus('Pose tracking error: ' + e.message, true); }
     }
     if (source === 'camera' || !video.paused) sample(now);   // no rows for a paused or finished video
@@ -286,12 +417,13 @@
     rows = []; if (!recording) $('mv-landmarks').disabled = false;
     renderUI(true);
   };
+  $('mv-keep').onchange = () => { tracker.keepSec = Math.max(0, +$('mv-keep').value || 0); };
   $('mv-max').onchange = () => { if (pose) pose.setOptions({ numPoses: +$('mv-max').value }); };
   $('mv-sens').oninput = () => { const v = SENS[$('mv-sens').value]; sens = v[1]; $('mv-sensOut').textContent = v[0]; };
   window.addEventListener('peguses:leave', e => { if (e.detail === 'movement' && running) stopSource(); });
 
   // for the session analysis panel (movement-report.js)
-  window.MovementMonitor = { samples: () => log, view: canvas, colors: COLORS, mirrored: () => $('mv-mirror').checked };
+  window.MovementMonitor = { samples: () => log, view: canvas, exportView: () => clips.snapshot(), colors: COLORS, mirrored: () => $('mv-mirror').checked, falls: () => fallLog, bags: () => bagLog };
 
   renderUI(true); listCameras(); loop();
 })();

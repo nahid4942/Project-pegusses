@@ -17,16 +17,38 @@
       return tc.toDataURL('image/jpeg', 0.6);
     } catch (e) { return ''; }
   }
+  // clothing colours, so someone who drops out of view and comes back keeps their P number
+  var KEEP_MS = 20000;   // shortcut: fixed 20 s like the Movement monitor default, add a setting if people ask
   function update(cam, tracks, frame, src, time) {
-    var now = performance.now();
+    var now = performance.now(), R = window.PegusesReid;
+    var sw = src.videoWidth || src.width, H = sw ? 160 * (src.videoHeight || src.height) / sw : 90;
+    function centre(t) { return [(t.box[0] + t.box[2] / 2) / 160, (t.box[1] + t.box[3] / 2) / H]; }
+    function lookOf(t) {   // track boxes are in 160-wide processing pixels
+      return R ? R.lookIn(src, [t.box[0] / 160, t.box[1] / H, t.box[2] / 160, t.box[3] / H]) : null;
+    }
     tracks.forEach(function (t) {
       if (t.hits < 3) return;
       var key = cam + ':' + t.id, e = idx[key];
       if (!e || (t.hits <= 3 && frame - e.lf > 20)) {
-        e = { n: ++seq, cam: cam, id: t.id, ft: time, lt: time, ff: frame, lf: frame, cnt: 1, thumb: thumb(src, t.box), born: now, seen: now };
-        idx[key] = e; people.push(e);
-        if (!camsSeen[cam]) { camsSeen[cam] = 1; syncCams(); }
-      } else { e.lt = time; e.lf = frame; e.cnt++; e.seen = now; }
+        var v = lookOf(t);
+        var cands = !v ? [] : people.filter(function (p) { return p.cam === cam && p.look && now - p.seen > 300 && now - p.seen < KEEP_MS; })
+          .map(function (p) { return { e: p, look: p.look, pos: p.pos, t: p.seen / 1000 }; });
+        // stricter than the Movement monitor: motion boxes are rough and include some background
+        var i = cands.length ? R.best(cands, v, centre(t), now / 1000, { minSim: 0.8, margin: 0.08, reach: 0.1, speed: 0.08 }) : -1;
+        if (i >= 0) {
+          e = cands[i].e; e.id = t.id; e.returns = (e.returns || 0) + 1; e.look = R.blend(e.look, v);
+          e.lt = time; e.lf = frame; e.cnt++; e.seen = now;
+        } else {
+          e = { n: ++seq, cam: cam, id: t.id, ft: time, lt: time, ff: frame, lf: frame, cnt: 1, thumb: thumb(src, t.box), born: now, seen: now, look: v };
+          people.push(e);
+          if (!camsSeen[cam]) { camsSeen[cam] = 1; syncCams(); }
+        }
+        idx[key] = e;
+      } else {
+        e.lt = time; e.lf = frame; e.cnt++; e.seen = now;
+        if (e.cnt % 10 === 0) { var v2 = lookOf(t); if (v2) e.look = R.blend(e.look, v2); }
+      }
+      e.pos = centre(t);
     });
   }
   function label(cam, id) { var e = idx[cam + ':' + id]; return e ? 'P' + e.n : '#' + id; }
@@ -64,7 +86,7 @@
     $('ppList').innerHTML = list.map(function (e) {
       var a = now - e.seen < 1500, isNew = now - e.born < 3000;
       return '<li class="' + (a ? 'act ' : '') + (isNew ? 'new' : '') + '">' + (e.thumb ? '<img alt="" src="' + e.thumb + '">' : '<span></span>') +
-        '<div><div class="hd"><b>P' + e.n + '</b><em>Cam ' + e.cam + ' \u00b7 track #' + e.id + '</em><span class="st">' + (a ? 'Active' : 'Left') + '</span></div>' +
+        '<div><div class="hd"><b>P' + e.n + '</b><em>Cam ' + e.cam + ' \u00b7 track #' + e.id + (e.returns ? ' \u00b7 back ' + e.returns + '\u00d7' : '') + '</em><span class="st">' + (a ? 'Active' : 'Left') + '</span></div>' +
         '<div class="tf">' + e.ft + ' \u2192 ' + e.lt + '</div><div class="tf">frames ' + e.ff + '\u2013' + e.lf + ' (' + e.cnt + ' seen)</div></div></li>';
     }).join('') || '<li class="empty">No people detected yet</li>';
   }

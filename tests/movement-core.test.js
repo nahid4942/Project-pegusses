@@ -90,3 +90,13 @@ test('manual labels go in their own CSV columns and leave the rule labels alone'
   const r = M.csvRow(p, ctx, false);
   assert.deepStrictEqual([col(r, 'activity'), col(r, 'activity_manual'), col(r, 'posture_manual')], ['idle', 'writing', '']);
 });
+
+test('head box covers the face, or sits above the shoulders when the face is hidden', () => {
+  const p = pose(0.5, 0.5);                                   // nose and ears seen
+  const [x, y, w, h] = M.headBox(p, 1000, 1000);
+  assert.ok(x < 470 && x + w > 530 && y < 400 && y + h > 430, `box ${[x, y, w, h]}`);   // ears at x 470..530, y 420
+  const hidden = p.map((q, i) => (i <= 10 ? [q[0], q[1], 0] : q));
+  const [hx, hy, hw, hh] = M.headBox(hidden, 1000, 1000);
+  assert.ok(hy + hh <= 500 && hx <= 440 && hx + hw >= 560, `above shoulders ${[hx, hy, hw, hh]}`);
+  assert.strictEqual(M.headBox(Array.from({ length: 33 }, () => [0.5, 0.5, 0]), 1000, 1000), null);
+});
