@@ -106,11 +106,14 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
 
   /** Matches poses to stable person IDs (P1, P2, …) and keeps per-person history and labels. */
   class PersonTracker {
-    constructor({ maxGap = 1.5 } = {}) { this.people = new Map(); this.next = 1; this.maxGap = maxGap; }
-    reset() { this.people.clear(); this.next = 1; }
+    // keepSec: how long someone out of view keeps their ID for when they come back (needs lookOf)
+    constructor({ maxGap = 1.5, keepSec = 0 } = {}) { this.people = new Map(); this.next = 1; this.maxGap = maxGap; this.keepSec = keepSec; this.lost = []; }
+    reset() { this.people.clear(); this.next = 1; this.lost = []; }
 
-    /** poses: array of 33-landmark arrays [x, y, visibility]. t in seconds. Returns visible people. */
-    update(poses, t, sens = 1) {
+    /** poses: array of 33-landmark arrays [x, y, visibility]. t in seconds. Returns visible people.
+     * lookOf(pts): optional clothing colour signature (js/reid-core.js) used to give IDs back. */
+    update(poses, t, sens = 1, lookOf = null) {
+      const R = lookOf && this.keepSec > 0 ? (typeof module !== 'undefined' && module.exports ? require('./reid-core.js') : window.PegusesReid) : null;
       const dets = poses.filter(p => seen(p[L.lSh]) && seen(p[L.rSh])).map(pts => Object.assign({ pts }, anchor(pts)));
       const pairs = [];
       for (const [id, p] of this.people) {
@@ -124,16 +127,40 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
       const usedP = new Set(), usedD = new Set();
       for (const [, id, j] of pairs) {
         if (usedP.has(id) || usedD.has(j)) continue;
-        usedP.add(id); usedD.add(j); this._push(this.people.get(id), dets[j], t, sens);
+        usedP.add(id); usedD.add(j);
+        const p = this.people.get(id);
+        if (R) { const v = lookOf(dets[j].pts); if (v) p.look = R.blend(p.look, v); }
+        this._push(p, dets[j], t, sens);
       }
       dets.forEach((d, j) => {
         if (usedD.has(j)) return;
-        // manual: labels a person sets by hand (ground truth); '' means not set, so the rule label stands
-        const p = { id: 'P' + this.next++, firstSeen: t, hist: [], labels: [], time: {}, lastT: t, manual: { posture: '', activity: '' } };
-        ACTIVITIES.concat(POSTURES).forEach(a => { p.time[a] = 0; });
-        this.people.set(p.id, p); this._push(p, d, t, sens);
+        let p = null, v = null;
+        if (R && (v = lookOf(d.pts))) {
+          // someone who just left view, or left a while ago, who looks the same and could have walked here
+          const cands = [...this.people.values()].filter(q => !usedP.has(q.id) && q.look && q.lastT < t)
+            .map(q => ({ p: q, look: q.look, pos: q.hist[q.hist.length - 1].c, t: q.lastT })).concat(this.lost);
+          const i = R.best(cands, v, d.c, t);
+          if (i >= 0) {
+            p = cands[i].p; usedP.add(p.id);
+            this.lost = this.lost.filter(l => l.p !== p);
+            p.hist = []; p.labels = []; p.lastT = t; this.people.set(p.id, p);   // no motion measured across the gap
+            p.returns = (p.returns || 0) + 1; p.look = R.blend(p.look, v);
+          }
+        }
+        if (!p) {
+          // manual: labels a person sets by hand (ground truth); '' means not set, so the rule label stands
+          p = { id: 'P' + this.next++, firstSeen: t, hist: [], labels: [], time: {}, lastT: t, manual: { posture: '', activity: '' }, look: v };
+          ACTIVITIES.concat(POSTURES).forEach(a => { p.time[a] = 0; });
+          this.people.set(p.id, p);
+        }
+        this._push(p, d, t, sens);
       });
-      for (const [id, p] of this.people) if (t - p.lastT > this.maxGap) this.people.delete(id);
+      for (const [id, p] of this.people) {
+        if (t - p.lastT <= this.maxGap) continue;
+        this.people.delete(id);
+        if (R && p.look) this.lost.push({ p, look: p.look, pos: p.hist[p.hist.length - 1].c, t: p.lastT });
+      }
+      this.lost = this.lost.filter(l => t - l.t <= this.keepSec && t >= l.t);
       return [...this.people.values()].filter(p => p.lastT === t);
     }
 

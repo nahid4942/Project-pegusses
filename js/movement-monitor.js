@@ -13,7 +13,7 @@
   const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [7, 0], [0, 8]];
 
   const video = $('mv-video'), canvas = $('mv-view'), ctx = canvas.getContext('2d');
-  const tracker = new M.PersonTracker();
+  const tracker = new M.PersonTracker({ keepSec: +$('mv-keep').value || 0 });
   const falls = new M.FallDetector();
   const fallLog = [];
   let pose = null, poseLoading = null, stream = null, fileUrl = null, running = false, source = 'camera';
@@ -335,6 +335,19 @@
     });
   }
 
+  // clothing colours from shoulders to knees (js/reid-core.js), so people who come back keep their ID
+  const TORSO = [[0.05, 0.5], [0.55, 1]];
+  function clothes(q) {
+    const L = M.L;
+    if (![L.lSh, L.rSh, L.lHip, L.rHip].every(i => M.seen(q[i]))) return null;
+    const xs = [q[L.lSh][0], q[L.rSh][0], q[L.lHip][0], q[L.rHip][0]];
+    const top = Math.min(q[L.lSh][1], q[L.rSh][1]), hip = (q[L.lHip][1] + q[L.rHip][1]) / 2;
+    const knees = [q[L.lKnee], q[L.rKnee]].filter(M.seen);
+    const bottom = knees.length ? Math.max(...knees.map(k => k[1])) : hip + (hip - top) * 0.9;
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    return window.PegusesReid.lookIn(video, [x0, top, x1 - x0, Math.min(1, bottom) - top], TORSO);
+  }
+
   // ---- drawing
   function draw() {
     const w = canvas.width, h = canvas.height, mir = $('mv-mirror').checked;
@@ -379,7 +392,7 @@
         const poses = (r.landmarks || []).map(l => l.map(p => [p.x, p.y, p.visibility === undefined ? 1 : p.visibility]));
         // video files use their own clock so fast or paused playback keeps motion speeds right
         const t = source === 'video' ? video.currentTime : now / 1000;
-        people = tracker.update(poses, t, sens);
+        people = tracker.update(poses, t, sens, clothes);
         if ($('mv-fallOn').checked) onFalls(falls.update(people, t));
         else { falls.reset(); people.forEach(p => { p.fallen = false; }); }   // nothing carried over to when it's back on
         if ($('mv-bagOn').checked) bagTick(t); else leftObj = null;
@@ -400,6 +413,7 @@
     rows = []; if (!recording) $('mv-landmarks').disabled = false;
     renderUI(true);
   };
+  $('mv-keep').onchange = () => { tracker.keepSec = Math.max(0, +$('mv-keep').value || 0); };
   $('mv-max').onchange = () => { if (pose) pose.setOptions({ numPoses: +$('mv-max').value }); };
   $('mv-sens').oninput = () => { const v = SENS[$('mv-sens').value]; sens = v[1]; $('mv-sensOut').textContent = v[0]; };
   window.addEventListener('peguses:leave', e => { if (e.detail === 'movement' && running) stopSource(); });
