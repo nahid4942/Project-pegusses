@@ -6,13 +6,13 @@
 <title>peguses</title>
 <link rel="preload" href="fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="css/styles.css?v=5">
+<link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <a class="logo" href="#home">peguses</a>
-    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a><a href="#objects">Object tracker</a></nav>
+    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a><a href="#objects">Object tracker</a><a href="#faces">Face recognition</a></nav>
   </div>
   <span id="status" class="status"></span>
 </header>
@@ -39,6 +39,7 @@
         <li><a class="tool" href="#objects"><b>Object tracker</b><span>Finds everyday objects (people, cars, bags, animals and 70 more kinds) and follows each one with its own ID and trail.</span><span class="gives">Live counts per kind, a CSV of every object seen</span><span class="needs">Camera or video, model download</span></a></li>
         <li><a class="tool" href="#signs"><b>Hand signs</b><span>Reads built-in gestures and signs you train yourself, and types with them.</span><span class="gives">Typed text, your sign dataset</span><span class="needs">Camera, model download</span></a></li>
         <li><a class="tool" href="#emotions"><b>Emotions</b><span>Scores seven facial expressions live, for up to four faces.</span><span class="gives">Expression levels, a timeline</span><span class="needs">Camera, model download</span></a></li>
+        <li><a class="tool" href="#faces"><b>Face recognition</b><span>Finds people from your photo database in a live camera or a video, marks them and pulls up their record.</span><span class="gives">Sightings with both photos, records, clips, PDF reports</span><span class="needs">Camera or video, model download</span></a></li>
       </ul>
     </section>
 
@@ -671,6 +672,86 @@
       </div>
     </aside>
   </main></section>
+<section id="view-faces" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="fr-view" width="960" height="540"></canvas>
+        <div id="fr-hint" class="hint">Add people with a photo, then start the camera or load a video. Known faces get a green box and their name.</div>
+      </div>
+      <video id="fr-video" playsinline muted></video>
+      <div id="fr-record" class="card fr-record" hidden>
+        <div class="fr-record-head"><h2 id="fr-recName"></h2><button id="fr-recClose" class="small">Close</button></div>
+        <div class="fr-pics">
+          <figure><img id="fr-recPhoto" alt=""><figcaption>Database photo</figcaption></figure>
+          <figure><img id="fr-recSeen" alt=""><figcaption id="fr-recSeenCap">Seen</figcaption></figure>
+        </div>
+        <dl id="fr-recFields" class="fr-fields"></dl>
+        <h2>Sightings</h2>
+        <ul id="fr-recSightings" class="log"></ul>
+        <div class="row"><button id="fr-recPdf" class="primary">Save report (PDF)</button><button id="fr-recDelete">Delete person</button></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat in"><span class="label">Known now</span><span id="fr-known" class="value">0</span></div>
+        <div class="stat"><span class="label">Unknown now</span><span id="fr-unknown" class="value">0</span></div>
+        <div class="stat room"><span class="label">Sightings</span><span id="fr-count" class="value">0</span></div>
+        <div class="stat out"><span class="label">In database</span><span id="fr-dbCount" class="value">0</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="fr-cameraSelect"></select>
+        <div class="row">
+          <button id="fr-btnCamera" class="primary">Start camera</button>
+          <label class="btn">Load video<input id="fr-file" type="file" accept="video/*" hidden></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Matches</h2>
+        <ul id="fr-sightings" class="fr-list"><li class="empty">No matches yet</li></ul>
+        <div class="row"><button id="fr-export">Export CSV</button><button id="fr-clear">Clear</button></div>
+      </div>
+
+      <div class="card">
+        <h2>Person database</h2>
+        <label class="field">Name<input id="fr-name" type="text" maxlength="80"></label>
+        <label class="field">Record ID<input id="fr-ref" type="text" maxlength="80" placeholder="Staff number, case number…"></label>
+        <label class="field">Record notes<textarea id="fr-notes" rows="3" maxlength="4000"></textarea></label>
+        <label class="btn">Choose photos<input id="fr-photos" type="file" accept="image/*" multiple hidden></label>
+        <p id="fr-photoNote" class="note">One clear, front-facing photo works; two or three angles match better.</p>
+        <div class="row"><button id="fr-add" class="primary">Add person</button><button id="fr-snap">Add from camera</button></div>
+        <ul id="fr-people" class="fr-list"><li class="empty">Nobody added yet</li></ul>
+        <div class="row">
+          <button id="fr-backup">Back up</button>
+          <label class="btn">Restore<input id="fr-restore" type="file" accept="application/json,.json" hidden></label>
+        </div>
+      </div>
+
+      <div class="card" id="fr-clipCard">
+        <h2>Event clips</h2>
+        <label class="check"><input id="fr-clipOn" type="checkbox" checked> Record a clip around each match</label>
+        <label class="check"><input id="fr-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <ul id="fr-clips" class="log"><li class="empty">No clips yet</li></ul>
+        <video id="fr-clipPlayer" class="clip-player" controls playsinline hidden></video>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="slider">Match strictness <output id="fr-strictOut">Normal</output>
+          <input id="fr-strict" type="range" min="1" max="5" step="1" value="3">
+        </label>
+        <label class="field">Count a person again after (seconds)<input id="fr-gap" type="number" min="5" max="3600" step="5" value="30"></label>
+        <label class="check"><input id="fr-showUnknown" type="checkbox" checked> Box unknown faces</label>
+      </div>
+
+      <div class="card">
+        <p class="note">The database, photos and matches stay on this computer, in this browser or the desktop app. Nothing is uploaded. Only enroll people who have agreed, or where you have a legal basis, and tell people in view that face recognition is on. A match is a likeness, not proof: check it before acting on it.</p>
+      </div>
+    </aside>
+  </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/zones-core.js?v=1"></script>
 <script src="js/clip-recorder.js?v=2"></script>
@@ -681,7 +762,7 @@
 <script src="js/emotions.js?v=3"></script>
 <script src="js/object-tracker-core.js?v=1"></script>
 <script src="js/object-tracker.js?v=1"></script>
-<script src="js/router.js?v=4"></script>
+<script src="js/router.js?v=5"></script>
 <script src="js/dashboard.js?v=3"></script>
 <script src="js/multi-camera.js?v=5"></script>
 <script src="js/people-registry.js?v=4"></script>
@@ -692,6 +773,8 @@
 <script src="js/movement-analytics.js?v=5"></script>
 <script src="js/movement-monitor.js?v=11"></script>
 <script src="js/movement-report.js?v=7"></script>
+<script src="js/face-core.js?v=1"></script>
+<script src="js/face-recognition.js?v=1"></script>
 <script src="js/hero.js?v=3"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
   "name": "peguses",
   "productName": "peguses",
   "version": "1.1.0",
-  "description": "Camera analytics for people, bags, hand signs, emotions and office movement, as a desktop app",
+  "description": "Camera analytics for people, bags, hand signs, emotions, office movement and face recognition, as a desktop app",
   "main": "desktop/main.js",
   "private": true,
   "scripts": {
@@ -23,6 +23,10 @@
       "desktop/vendor/**",
       "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs",
       "node_modules/@mediapipe/tasks-vision/wasm/**",
+      "node_modules/@vladmandic/face-api/dist/face-api.esm.js",
+      "node_modules/@vladmandic/face-api/model/ssd_mobilenetv1_model*",
+      "node_modules/@vladmandic/face-api/model/face_landmark_68_model*",
+      "node_modules/@vladmandic/face-api/model/face_recognition_model*",
       "node_modules/ffmpeg-static/**",
       "build/icon.png"
     ],
@@ -60,6 +64,7 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",
+    "@vladmandic/face-api": "^1.7.15",
     "electron-updater": "^6.8.11",
     "ffmpeg-static": "^5.3.0"
   },
