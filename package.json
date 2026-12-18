@@ -1,7 +1,7 @@
 {
   "name": "peguses",
   "productName": "peguses",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Camera analytics for people, bags, hand signs, emotions, office movement and face recognition, as a desktop app",
   "main": "desktop/main.js",
   "private": true,

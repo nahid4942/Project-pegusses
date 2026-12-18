@@ -22,6 +22,15 @@ jobs:
       # app updates from. Bump "version" to ship changes: a released version is not replaced after 2 hours. Other branches only build.
       - run: npm run dist:win
         if: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
+      # create the release first: otherwise the setup and portable uploads both try to create it and one fails (422)
+      - name: Create the release if it doesn't exist
+        if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --title "${V#v}" --notes "" --target "$GITHUB_SHA"
       - run: npm run release:win
         if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
         env:
