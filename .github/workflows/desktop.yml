@@ -18,10 +18,12 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      # main (and v* tags) publish the package.json version as a GitHub release, which the installed
+      # app updates from. Bump "version" to ship changes: a released version is not replaced after 2 hours. Other branches only build.
       - run: npm run dist:win
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
       - run: npm run release:win
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
