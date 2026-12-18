@@ -381,3 +381,13 @@ input[type="range"] { width: 100%; }
 .an-table th { color: var(--ink-soft); font-weight: 400; }
 #an-alerts li { color: var(--out); }
 @media (max-width: 900px) { .an-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* zones list (people counter) */
+.zn-list { list-style: none; margin: 8px 0; padding: 0; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.zn-list li { padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.zn-list li > span, .zn-list div span { color: var(--ink-soft); }
+.zn-list li.empty { color: var(--ink-soft); }
+.zn-list div { display: flex; align-items: center; gap: 8px; }
+.zn-list label { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--ink-soft); }
+.zn-list input { width: 3.5em; padding: 2px 4px; }
+.zn-list li.over b, .zn-list li.over div span { color: var(--out); font-weight: 700; }

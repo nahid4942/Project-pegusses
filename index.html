@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>peguses</title>
 <link rel="preload" href="fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=3">
+<link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
 <header class="topbar">
@@ -116,6 +116,26 @@
         <div class="row">
           <button id="redrawLine">Redraw line</button>
           <button id="resetCounts">Reset counts</button>
+        </div>
+      </div>
+
+      <div class="card" id="zonesCard">
+        <h2>Zones</h2>
+        <div class="row dims">
+          <label>Name<input id="zn-name" type="text" maxlength="24" placeholder="Zone 1"></label>
+          <label>Crowd limit<input id="zn-limit" type="number" min="0" step="1" value="0"></label>
+        </div>
+        <div class="row">
+          <button id="zn-draw">Draw zone</button>
+          <button id="zn-finish" hidden>Finish zone</button>
+        </div>
+        <ul id="zn-table" class="zn-list"></ul>
+        <label class="check"><input id="zn-sound" type="checkbox" checked> Beep when a zone is over its limit</label>
+        <p class="note">Click 3 or more corners around an area, then click the first corner again (or press Finish). Crowd limit 0 means no limit. Each zone counts people entering and leaving, how many are inside now, and how long they stay.</p>
+        <ul id="zn-log" class="log"><li class="empty">No zone events yet</li></ul>
+        <div class="row">
+          <button id="zn-export">Export events</button>
+          <button id="zn-summary">Export summary</button>
         </div>
       </div>
 
@@ -537,7 +557,8 @@
     </aside>
   </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
-<script src="js/people-counter.js?v=3"></script>
+<script src="js/zones-core.js?v=1"></script>
+<script src="js/people-counter.js?v=4"></script>
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>

@@ -415,7 +415,7 @@ if (typeof document !== 'undefined') {
     isFile = true; fileName = file.name;
     counter.reset(); events.length = 0; frameNo = 0; if (window.PegusesMerge) PegusesMerge.reset();
     renderLog(); renderStats(0, null, null);
-    attnReset();
+    attnReset(); znReset();
     video.src = fileUrl;
     video.loop = $('vc-loop').checked;
     video.playbackRate = +$('vc-speed').value;
@@ -443,6 +443,7 @@ if (typeof document !== 'undefined') {
     tracker = new Tracker();
     counter.last.clear();
     attnDropTracks();
+    znForget();
   }
 
   function resetAnalysis() {
@@ -451,7 +452,7 @@ if (typeof document !== 'undefined') {
     if (heat) { heat.fill(0); heatMax = 1; }
     resetFloor();
     renderLog(); renderStats(0, null, null);
-    attnReset();
+    attnReset(); znReset();
   }
 
   // redraw the paused frame with the door line / surface (no counting)
@@ -460,6 +461,7 @@ if (typeof document !== 'undefined') {
     drawFrame(ctx, canvas.width, canvas.height);
     drawSurface();
     drawLine();
+    znDraw();
     attnDrawZone();
   }
 
@@ -545,6 +547,7 @@ if (typeof document !== 'undefined') {
     procCanvas.height = heatCanvas.height = maskCanvas.height = PH;
     detector = new Detector(PW, PH);
     tracker = new Tracker();
+    znForget();
     heat = new Float32Array(PW * PH); heatMax = 1;
     syncLine();
     syncSurface();
@@ -595,6 +598,9 @@ if (typeof document !== 'undefined') {
     if (mode === 'line') {
       h.textContent = ['Click door point 1', 'Click door point 2', 'Click a point INSIDE the room'][lineClicks.length]
         + ` (${lineClicks.length + 1}/3)`;
+    } else if (mode === 'poly') {
+      h.textContent = znClicks.length < 3 ? `Click zone corner ${znClicks.length + 1} (at least 3)`
+        : 'Click the next corner, or click the first corner to close the zone';
     } else if (mode === 'zone') {
       h.textContent = `Click corner ${zoneClicks.length + 1}/2 of the viewing area (where customers stand to see the poster)`;
     } else {
@@ -611,6 +617,7 @@ if (typeof document !== 'undefined') {
     if (!mode) return;
     const p = normPos(e);
     if (mode === 'zone') { attnZoneClick(p); updateHint(); repaintStatic(); return; }
+    if (mode === 'poly') { znClick(p); updateHint(); repaintStatic(); return; }
     if (mode === 'line') {
       lineClicks.push(p);
       if (lineClicks.length === 3) {
@@ -678,7 +685,7 @@ if (typeof document !== 'undefined') {
   $('minArea').oninput = () => { $('minOut').textContent = $('minArea').value; save(); };
   ['showHeat', 'showMask', 'mirror', 'ignoreOutside'].forEach(id => $(id).onchange = save);
   $('resetHeat').onclick = () => { if (heat) { heat.fill(0); heatMax = 1; } resetFloor(); };
-  $('resetCounts').onclick = () => { counter.reset(); events.length = 0; if (window.PegusesMerge) PegusesMerge.reset(); renderLog(); renderStats(0, null, null); attnReset(); };
+  $('resetCounts').onclick = () => { counter.reset(); events.length = 0; if (window.PegusesMerge) PegusesMerge.reset(); renderLog(); renderStats(0, null, null); attnReset(); znReset(); };
 
   $('redrawLine').onclick = () => {
     lineNorm = null; lineClicks = []; counter.line = null; mode = 'line'; updateHint(); save();
@@ -947,6 +954,8 @@ if (typeof document !== 'undefined') {
     if ($('showMask').checked) drawMask(res.mask);
     drawSurface();
     drawLine();
+    znTick(tracks);
+    znDraw();
     drawTracks(tracks);
     attnTick();
     drawFloorMap(tracks);
@@ -1474,6 +1483,150 @@ if (typeof document !== 'undefined') {
     window.PegusesShare.show('Heatmap: ' + h.label + ' (x/y as % of the video frame)', rows.join('\n'));
   };
   renderAttn();
+
+  // ---- zones: entries, exits, dwell time and crowd limit per drawn area ------
+  const zm = new PegusesZones.ZoneMonitor();
+  let znDefs = (() => { try { return JSON.parse(localStorage.getItem('pc-zones')) || []; } catch { return []; } })();
+  let znClicks = [];
+  const znEvents = [];
+  const znNow = () => (isFile ? video.currentTime : performance.now() / 1000);
+  const znStamp = () => (isFile ? fmtTime(video.currentTime) : new Date().toLocaleTimeString());
+  const fmtDur = s => (s < 60 ? s.toFixed(1) + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s');
+  const csvCell = s => (/[",\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : s);
+  let lastZnRender = 0;
+
+  function znSave() {
+    try { localStorage.setItem('pc-zones', JSON.stringify(znDefs)); } catch { /* storage may be unavailable */ }
+    zm.setZones(znDefs);
+    znRender();
+  }
+
+  function znFinish() {
+    if (znClicks.length < 3) return;
+    let name = $('zn-name').value.trim() || `Zone ${znDefs.length + 1}`;
+    while (znDefs.some(z => z.name === name)) name += ' (2)';
+    znDefs.push({ name, pts: znClicks, limit: Math.max(0, Math.floor(+$('zn-limit').value || 0)) });
+    znClicks = []; mode = null; $('zn-name').value = ''; $('zn-finish').hidden = true;
+    znSave(); updateHint(); repaintStatic();
+  }
+
+  function znClick(p) {
+    if (znClicks.length >= 3) {
+      const [fx, fy] = znClicks[0];
+      if (Math.hypot((p[0] - fx) * canvas.width, (p[1] - fy) * canvas.height) < 14) { znFinish(); return; }
+    }
+    znClicks.push(p);
+    $('zn-finish').hidden = znClicks.length < 3;
+  }
+
+  let beepCtx = null;
+  function beep() {
+    if (!$('zn-sound').checked) return;
+    try {
+      beepCtx = beepCtx || new AudioContext();
+      const o = beepCtx.createOscillator(), g = beepCtx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(beepCtx.destination);
+      o.start(); o.stop(beepCtx.currentTime + 0.35);
+    } catch { /* no audio */ }
+  }
+
+  function znHandle(evs) {
+    if (!evs.length) return;
+    const time = znStamp();
+    for (const e of evs) {
+      const who = e.id === undefined ? '' : (window.PegusesPeople ? PegusesPeople.label(1, e.id) : '#' + e.id);
+      znEvents.push({ time, zone: e.zone, type: e.type, who, stay: e.stay, count: e.count, limit: e.limit });
+      if (e.type === 'crowd') {
+        beep();
+        $('evtTitle').textContent = `${e.zone}: ${e.count} people, limit ${e.limit}`;
+        $('evtTitle').parentNode.className = 'evt-head out';
+      }
+    }
+    znRenderLog();
+  }
+
+  function znTick(tracks) {
+    if (!znDefs.length) return;
+    const t = znNow();
+    znHandle(zm.update(tracks.map(tr => ({ id: tr.id, pt: [tr.pt[0] / PW, tr.pt[1] / PH] })), t));
+    if (t - lastZnRender > 0.5 || t < lastZnRender) { lastZnRender = t; znRender(); }
+  }
+
+  const ZN_TEXT = { enter: 'Entered', exit: 'Exited', crowd: 'Over limit', clear: 'Back under limit' };
+  function znRenderLog() {
+    const ul = $('zn-log');
+    if (!znEvents.length) { ul.innerHTML = '<li class="empty">No zone events yet</li>'; return; }
+    ul.innerHTML = znEvents.slice(-50).reverse().map(e => {
+      const cls = e.type === 'enter' ? 'in' : e.type === 'crowd' ? 'out' : '';
+      const what = e.type === 'exit' ? `${e.who}, stayed ${fmtDur(e.stay)}`
+        : e.type === 'crowd' || e.type === 'clear' ? `${e.count} people` : e.who;
+      return `<li class="${cls}"><b>${ZN_TEXT[e.type]}</b><span>${esc(e.zone)} · ${esc(what)}</span><span>${e.time}</span></li>`;
+    }).join('');
+  }
+
+  function znRender() {
+    const ul = $('zn-table');
+    if (!znDefs.length) { ul.innerHTML = '<li class="empty">No zones yet. Press Draw zone.</li>'; return; }
+    ul.innerHTML = zm.stats(znNow()).map((s, i) => `<li${s.crowded ? ' class="over"' : ''}>` +
+      `<div><b>${esc(s.name)}</b> <span>${s.now} inside${s.crowded ? ' · OVER LIMIT' : ''}</span>` +
+      `<label>limit <input data-zl="${i}" type="number" min="0" step="1" value="${s.limit}" aria-label="Crowd limit for ${esc(s.name)}"></label>` +
+      `<button class="small" data-zx="${i}" aria-label="Remove ${esc(s.name)}">✕</button></div>` +
+      `<span>In ${s.entries} · Out ${s.exits} · avg stay ${s.exits ? fmtDur(s.avgStay) : '—'} · longest ${s.maxStay > 0 ? fmtDur(s.maxStay) : '—'}</span></li>`).join('');
+  }
+
+  function znReset() { zm.reset(); znEvents.length = 0; lastZnRender = 0; znRenderLog(); znRender(); }
+  function znForget() { znHandle(zm.forget(znNow())); }
+
+  function znDraw() {
+    const st = zm.stats(znNow());
+    const P = p => [p[0] * canvas.width, p[1] * canvas.height];
+    ctx.font = 'bold 14px system-ui'; ctx.lineWidth = 2.5;
+    znDefs.forEach((z, i) => {
+      const s = st[i], col = s && s.crowded ? '#f85149' : '#c58cff';
+      ctx.strokeStyle = col; ctx.fillStyle = s && s.crowded ? 'rgba(248,81,73,0.18)' : 'rgba(197,140,255,0.10)';
+      ctx.beginPath(); z.pts.forEach((p, k) => { const [x, y] = P(p); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      const [lx, ly] = P(z.pts.reduce((a, p) => (p[1] < a[1] ? p : a)));
+      const label = `${z.name}: ${s ? s.now : 0}${z.limit ? ' / ' + z.limit : ''}${s && s.crowded ? '  OVER LIMIT' : ''}`;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(lx - 2, ly - 20, ctx.measureText(label).width + 8, 18);
+      ctx.fillStyle = col; ctx.fillText(label, lx + 2, ly - 6);
+    });
+    if (znClicks.length) {
+      ctx.strokeStyle = '#c58cff'; ctx.fillStyle = '#c58cff';
+      ctx.beginPath(); znClicks.forEach((p, k) => { const [x, y] = P(p); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+      znClicks.forEach(p => { const [x, y] = P(p); ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); });
+    }
+  }
+
+  $('zn-draw').onclick = () => { znClicks = []; mode = 'poly'; $('zn-finish').hidden = true; updateHint(); repaintStatic(); };
+  $('zn-finish').onclick = znFinish;
+  $('zn-table').addEventListener('change', e => {
+    const i = e.target.dataset.zl;
+    if (i === undefined) return;
+    znDefs[i].limit = Math.max(0, Math.floor(+e.target.value || 0));
+    znSave();
+  });
+  $('zn-table').addEventListener('click', e => {
+    const i = e.target.dataset.zx;
+    if (i === undefined) return;
+    znDefs.splice(+i, 1);
+    znSave(); repaintStatic();
+  });
+  $('zn-export').onclick = () => {
+    const rows = ['time,zone,event,person,stay_seconds,people_in_zone,limit',
+      ...znEvents.map(e => [e.time, csvCell(e.zone), e.type, csvCell(e.who), e.stay === undefined ? '' : e.stay.toFixed(1),
+        e.count ?? '', e.limit ?? ''].join(','))];
+    window.PegusesShare.show('Zone events (CSV)', rows.join('\n'));
+  };
+  $('zn-summary').onclick = () => {
+    const rows = ['zone,people_now,crowd_limit,entries,exits,peak,avg_stay_seconds,longest_stay_seconds,total_person_seconds',
+      ...zm.stats(znNow()).map(s => [csvCell(s.name), s.now, s.limit, s.entries, s.exits, s.peak,
+        s.avgStay.toFixed(1), s.maxStay.toFixed(1), s.totalStay.toFixed(1)].join(','))];
+    window.PegusesShare.show('Zone summary (CSV)', rows.join('\n'));
+  };
+  zm.setZones(znDefs);
+  znRender();
 
   window.addEventListener('peguses:leave', e => {
     if (e.detail === 'people') { analyzing = false; stopStream(); video.pause(); video.srcObject = null; running = false; isFile = false; $('videoCard').hidden = true; }
