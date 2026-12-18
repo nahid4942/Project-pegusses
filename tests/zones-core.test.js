@@ -55,3 +55,12 @@ test('person who disappears inside is counted out after the grace time', () => {
   const ev = m.update([], 3.5);
   assert.strictEqual(ev[0].type, 'exit'); assert.strictEqual(ev[0].stay, 2);
 });
+
+test('forget ends visits and clears a crowd warning', () => {
+  const m = new ZoneMonitor({ confirmSec: 0 });
+  m.setZones([{ name: 'Q', pts: box, limit: 1 }]);
+  m.update([{ id: 1, pt: [0.3, 0.3] }, { id: 2, pt: [0.4, 0.4] }], 0);
+  const ev = m.forget(1);
+  assert.deepStrictEqual(ev.map(e => e.type).sort(), ['clear', 'exit', 'exit']);
+  assert.strictEqual(m.stats(1)[0].crowded, false);
+});

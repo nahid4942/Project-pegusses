@@ -78,3 +78,13 @@ test('a pending fall is dropped when the hips go out of view', () => {
   assert.deepStrictEqual(ev, []);
 });
 
+
+test('a fall survives a hips-hidden flicker of a few frames', () => {
+  const tr = new M.PersonTracker(), fd = new M.FallDetector(), ev = [];
+  for (let i = 0; i <= 8 * 15; i++) {
+    const t = i / 15, b = body(0.5, ramp(t, 2, 2.8, 0.5, 0.75), ramp(t, 2, 2.8, 0, 85));
+    if (t > 3.5 && t < 3.8) { b[23][2] = 0; b[24][2] = 0; }
+    ev.push(...fd.update(tr.update([b], t), t));
+  }
+  assert.deepStrictEqual(ev.map(e => e.type), ['fall']);
+});

@@ -187,7 +187,9 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
         const torso = p.hist[p.hist.length - 1].scale;
         s.hist.push({ t, tilt, hipY });
         while (s.hist.length > 1 && t - s.hist[0].t > this.dropSec) s.hist.shift();
-        if (tilt === null) { s.cand = null; p.fallen = s.fallen; continue; }   // no hips, no evidence they stayed down
+        // hips hidden: a short gap keeps a pending fall, a longer one drops it (no evidence they stayed down)
+        if (tilt === null) { if (s.cand !== null && t - s.seenT > 0.5) s.cand = null; s.upSince = null; p.fallen = s.fallen; continue; }
+        s.seenT = t;
 
         if (s.fallen) {
           if (tilt < this.upTilt) {

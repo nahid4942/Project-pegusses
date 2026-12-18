@@ -39,7 +39,11 @@
     // tracker restarted (ids reused): end every open visit at time t
     forget(t) {
       const events = [];
-      for (const z of this.zones) { for (const [id, h] of [...z.here]) this._exit(z, id, h.last ?? t, events); z.pending.clear(); }
+      for (const z of this.zones) {
+        for (const [id, h] of [...z.here]) this._exit(z, id, h.last ?? t, events);
+        z.pending.clear();
+        if (z.crowded) { z.crowded = false; events.push({ type: 'clear', zone: z.name, count: 0, limit: z.limit, t }); }
+      }
       return events;
     }
 

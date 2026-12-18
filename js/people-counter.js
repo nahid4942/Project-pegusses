@@ -1493,7 +1493,7 @@ if (typeof document !== 'undefined') {
   const znStamp = () => (isFile ? fmtTime(video.currentTime) : new Date().toLocaleTimeString());
   const fmtDur = s => (s < 60 ? s.toFixed(1) + ' s' : (r => Math.floor(r / 60) + ' min ' + (r % 60) + ' s')(Math.round(s)));
   const csvCell = s => (/[",\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : s);
-  let lastZnRender = 0;
+  let lastZnRender = 0, lastZnTick = 0;
 
   function znSave() {
     try { localStorage.setItem('pc-zones', JSON.stringify(znDefs)); } catch { /* storage may be unavailable */ }
@@ -1538,6 +1538,7 @@ if (typeof document !== 'undefined') {
     for (const e of evs) {
       const who = e.id === undefined ? '' : (window.PegusesPeople ? PegusesPeople.label(1, e.id) : '#' + e.id);
       znEvents.push({ time, zone: e.zone, type: e.type, who, stay: e.stay, count: e.count, limit: e.limit });
+      if (znEvents.length > 20000) znEvents.splice(0, 5000);   // shortcut: oldest events drop after 20k; export regularly on long runs
       if (e.type === 'crowd') {
         beep();
         $('evtTitle').textContent = `${e.zone}: ${e.count} people, limit ${e.limit}`;
@@ -1553,6 +1554,8 @@ if (typeof document !== 'undefined') {
   function znTick(tracks) {
     if (!znDefs.length) return;
     const t = znNow();
+    if (t < lastZnTick) znForget();                          // looped video: close visits at the wrap
+    lastZnTick = t;
     znHandle(zm.update(tracks.map(tr => ({ id: tr.id, pt: [tr.pt[0] / PW, tr.pt[1] / PH] })), t));
     if (t - lastZnRender > 0.5 || t < lastZnRender) { lastZnRender = t; znRender(); }
   }
@@ -1579,7 +1582,7 @@ if (typeof document !== 'undefined') {
       `<span>In ${s.entries} · Out ${s.exits} · avg stay ${s.exits ? fmtDur(s.avgStay) : '—'} · longest ${s.maxStay > 0 ? fmtDur(s.maxStay) : '—'}</span></li>`).join('');
   }
 
-  function znReset() { zm.reset(); znEvents.length = 0; lastZnRender = 0; znRenderLog(); znRender(); }
+  function znReset() { zm.reset(); znEvents.length = 0; lastZnRender = 0; lastZnTick = 0; znRenderLog(); znRender(); }
   function znForget() { znHandle(zm.forget(znNow())); }
 
   function znDraw() {
