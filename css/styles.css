@@ -392,3 +392,10 @@ input[type="range"] { width: 100%; }
 .zn-list input { width: 3.5em; padding: 2px 4px; }
 .zn-list li.over b, .zn-list li.over div span { color: var(--out); font-weight: 700; }
 .clip-player { width: 100%; margin-top: 8px; border-radius: 6px; background: #000; }
+
+/* lip reading */
+.lr-said { font-size: 2rem; line-height: 1.1; }
+.lr-phrases li { align-items: center; }
+.lr-phrases li b { flex: 1; overflow-wrap: anywhere; }
+.log li b.muted { color: var(--ink-soft); font-weight: 400; font-style: italic; }
+.card h2 span { display: flex; gap: 6px; }

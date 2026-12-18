@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, '..');
 const LOCAL = [
   ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', path.join(ROOT, 'node_modules', '@mediapipe', 'tasks-vision')],
   ['https://storage.googleapis.com/mediapipe-models/', path.join(__dirname, 'vendor', 'models')],
+  ['https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/', path.join(ROOT, 'node_modules', 'onnxruntime-web', 'dist')],
 ];
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm',
   '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
