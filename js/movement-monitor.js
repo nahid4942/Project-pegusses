@@ -235,8 +235,8 @@
   function alarm() {
     if (!$('mv-fallSound').checked) return;
     try {
-      alarmCtx = alarmCtx || new AudioContext();
-      alarmCtx.resume();                                   // starts suspended when made outside a click
+      alarmCtx = alarmCtx || new (window.AudioContext || window.webkitAudioContext)();
+      alarmCtx.resume().catch(() => {});   // starts suspended when made outside a click
       for (let i = 0; i < 3; i++) {                        // three short high beeps
         const o = alarmCtx.createOscillator(), g = alarmCtx.createGain(), at = alarmCtx.currentTime + i * 0.45;
         o.frequency.value = 1000; g.gain.value = 0.2;

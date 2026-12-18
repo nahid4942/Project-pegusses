@@ -1491,7 +1491,7 @@ if (typeof document !== 'undefined') {
   const znEvents = [];
   const znNow = () => (isFile ? video.currentTime : performance.now() / 1000);
   const znStamp = () => (isFile ? fmtTime(video.currentTime) : new Date().toLocaleTimeString());
-  const fmtDur = s => (s < 60 ? s.toFixed(1) + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s');
+  const fmtDur = s => (s < 60 ? s.toFixed(1) + ' s' : (r => Math.floor(r / 60) + ' min ' + (r % 60) + ' s')(Math.round(s)));
   const csvCell = s => (/[",\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : s);
   let lastZnRender = 0;
 
@@ -1523,8 +1523,8 @@ if (typeof document !== 'undefined') {
   function beep() {
     if (!$('zn-sound').checked) return;
     try {
-      beepCtx = beepCtx || new AudioContext();
-      beepCtx.resume();                                    // starts suspended when made outside a click
+      beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+      beepCtx.resume().catch(() => {});   // starts suspended when made outside a click
       const o = beepCtx.createOscillator(), g = beepCtx.createGain();
       o.frequency.value = 880; g.gain.value = 0.15;
       o.connect(g); g.connect(beepCtx.destination);
