@@ -280,7 +280,7 @@
     running = true; $('lr-btnCamera').textContent = 'Stop video';
     try { await video.play(); setStatus('Reading lips in ' + file.name); } catch (e) { setStatus('Could not play that video: ' + e.message, true); }
   }
-  video.addEventListener('ended', () => { if (isFile()) { endAll(video.currentTime); setStatus('Video finished. Export the transcript to keep it.'); } });
+  video.addEventListener('ended', () => { if (isFile()) { endAll(video.currentTime); running = false; $('lr-btnCamera').textContent = 'Start camera'; setStatus('Video finished. Export the transcript to keep it.'); } });
   video.addEventListener('loadedmetadata', () => {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (vw && vh) { canvas.width = Math.min(vw, 960); canvas.height = Math.round(canvas.width * vh / vw); }
@@ -324,7 +324,7 @@
   }
 
   // ---- controls
-  $('lr-btnCamera').addEventListener('click', () => (running ? stop() : startCamera()));
+  $('lr-btnCamera').addEventListener('click', () => { if (running) return stop(); if (fileUrl) stop(); startCamera(); });
   $('lr-file').addEventListener('change', e => { const f = e.target.files[0]; if (f) startFile(f); e.target.value = ''; });
   $('lr-btnClear').addEventListener('click', () => { transcript = []; renderTranscript(); });
   $('lr-btnExport').addEventListener('click', () => {
