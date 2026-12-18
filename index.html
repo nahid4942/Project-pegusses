@@ -6,13 +6,13 @@
 <title>peguses</title>
 <link rel="preload" href="fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="css/styles.css?v=6">
+<link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <a class="logo" href="#home">peguses</a>
-    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a><a href="#objects">Object tracker</a><a href="#faces">Face recognition</a></nav>
+    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a><a href="#objects">Object tracker</a><a href="#faces">Face recognition</a><a href="#lips">Lip reading</a></nav>
   </div>
   <span id="status" class="status"></span>
 </header>
@@ -40,6 +40,7 @@
         <li><a class="tool" href="#signs"><b>Hand signs</b><span>Reads built-in gestures and signs you train yourself, and types with them.</span><span class="gives">Typed text, your sign dataset</span><span class="needs">Camera, model download</span></a></li>
         <li><a class="tool" href="#emotions"><b>Emotions</b><span>Scores seven facial expressions live, for up to four faces.</span><span class="gives">Expression levels, a timeline</span><span class="needs">Camera, model download</span></a></li>
         <li><a class="tool" href="#faces"><b>Face recognition</b><span>Finds people from your photo database in a live camera or a video, marks them and pulls up their record.</span><span class="gives">Sightings with both photos, records, clips, PDF reports</span><span class="needs">Camera or video, model download</span></a></li>
+        <li><a class="tool" href="#lips"><b>Lip reading</b><span>Tracks lip movement without sound and guesses the words each person says.</span><span class="gives">Timestamped transcript of guesses</span><span class="needs">Camera or video, model download</span></a></li>
       </ul>
     </section>
 
@@ -459,6 +460,75 @@
       </div>
     </aside>
   </main></section>
+<section id="view-lips" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="lr-view" width="960" height="540"></canvas>
+        <div id="lr-hint" class="hint">Download the lip reading model, then start the camera or load a video. Each time someone stops talking, what their lips said is guessed and written down with the time. No sound is used.</div>
+      </div>
+      <video id="lr-video" playsinline muted></video>
+    </section>
+
+    <aside class="panel">
+      <div class="emo-card">
+        <span class="label">Recently read</span>
+        <span id="lr-said" class="emo-label lr-said">—</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat in"><span class="label">Faces</span><span id="lr-faces" class="value">0</span></div>
+        <div class="stat room"><span class="label">Speaking now</span><span id="lr-speaking" class="value">0</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="lr-cameraSelect"></select>
+        <div class="row"><button id="lr-btnCamera" class="primary">Start camera</button><label class="btn">Load video<input id="lr-file" type="file" accept="video/*" hidden></label></div>
+      </div>
+
+      <div class="card">
+        <h2>How to guess words</h2>
+        <select id="lr-mode" aria-label="How to guess words">
+          <option value="model">Lip reading model (any English words)</option>
+          <option value="phrases">Only phrases I taught it</option>
+        </select>
+        <div id="lr-modelBox">
+          <p id="lr-modelState" class="note">Model not loaded. It is a one-time 203 MB download, then kept on this computer.</p>
+          <div class="row"><button id="lr-modelGet" class="primary">Download model</button><label class="btn">Load model files<input id="lr-modelFiles" type="file" accept=".onnx,.json" multiple hidden></label></div>
+          <p class="note">Auto-AVSR (Imperial College London), trained on TED talks (LRS3). Research and non-commercial use only. In tests it got about 1 word in 3 wrong on clear, front-facing TED talk video, and far more from a distance or at an angle.</p>
+        </div>
+      </div>
+
+      <div class="card" id="lr-phraseCard">
+        <h2>Phrases it knows</h2>
+        <form id="lr-add" class="row"><input id="lr-newPhrase" type="text" placeholder="e.g. hello, yes, call me" maxlength="60" aria-label="New phrase"><button type="submit" class="small">Add</button></form>
+        <ul id="lr-phrases" class="log lr-phrases"></ul>
+        <p class="note">Teaching uses face 1 (the leftmost face). Three samples per phrase work best. Phrases are kept in this browser only.</p>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="field" id="lr-strictBox">Matching
+          <select id="lr-strict">
+            <option value="0.08">Strict (fewer, surer guesses)</option>
+            <option value="0.12" selected>Normal</option>
+            <option value="0.18">Loose (more guesses, more mistakes)</option>
+          </select>
+        </label>
+        <label class="check"><input id="lr-keepUnknown" type="checkbox" checked> Log speech it could not match</label>
+        <label class="check"><input id="lr-mirror" type="checkbox" checked> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <h2>Transcript <span><button id="lr-btnClear" class="small">Clear</button> <button id="lr-btnExport" class="small">Export CSV</button></span></h2>
+        <ul id="lr-log" class="log"></ul>
+      </div>
+
+      <div class="card">
+        <p class="note">Lip reading without sound is a guess, often a wrong one: many words look the same on the lips. It works best with one face close to the camera, front-on, in good light. Treat every line as a hint, not a record of what was said. Only watch people who know and agree, or where you have another legal basis. Video is processed on your device and never uploaded.</p>
+      </div>
+    </aside>
+  </main></section>
 <section id="view-movement" hidden><main class="layout">
     <section class="stage">
       <div class="canvas-wrap">
@@ -762,7 +832,9 @@
 <script src="js/emotions.js?v=3"></script>
 <script src="js/object-tracker-core.js?v=1"></script>
 <script src="js/object-tracker.js?v=1"></script>
-<script src="js/router.js?v=5"></script>
+<script src="js/lip-core.js?v=1"></script>
+<script src="js/lip-reading.js?v=1"></script>
+<script src="js/router.js?v=6"></script>
 <script src="js/dashboard.js?v=3"></script>
 <script src="js/multi-camera.js?v=5"></script>
 <script src="js/people-registry.js?v=4"></script>

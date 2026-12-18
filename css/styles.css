@@ -414,3 +414,10 @@ input[type="range"] { width: 100%; }
 .fr-fields dt { font-size: 0.74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
 .fr-fields dd { margin: 0; white-space: pre-wrap; }
 #fr-recSightings li { cursor: pointer; }
+
+/* lip reading */
+.lr-said { font-size: 2rem; line-height: 1.1; }
+.lr-phrases li { align-items: center; }
+.lr-phrases li b { flex: 1; overflow-wrap: anywhere; }
+.log li b.muted { color: var(--ink-soft); font-weight: 400; font-style: italic; }
+.card h2 span { display: flex; gap: 6px; }
