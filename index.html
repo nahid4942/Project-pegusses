@@ -12,7 +12,7 @@
 <header class="topbar">
   <div class="brand">
     <a class="logo" href="#home">peguses</a>
-    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a><a href="#faces">Face recognition</a></nav>
+    <nav class="nav"><a href="#people">People counter</a><a href="#bags">Bag counter</a><a href="#signs">Hand signs</a><a href="#emotions">Emotions</a><a href="#movement">Movement monitor</a><a href="#objects">Object tracker</a><a href="#faces">Face recognition</a></nav>
   </div>
   <span id="status" class="status"></span>
 </header>
@@ -36,6 +36,7 @@
         <li><a class="tool" href="#people"><b>People counter</b><span>Counts people going in and out through a door line, with a floor heatmap and poster attention.</span><span class="gives">In, out and in-room counts, heatmaps, a people registry</span><span class="needs">Camera or video</span></a></li>
         <li><a class="tool" href="#bags"><b>Bag counter</b><span>Counts bags crossing a line on a conveyor belt, and learns your bags by colour.</span><span class="gives">Totals, batches, bags per minute</span><span class="needs">Camera or video</span></a></li>
         <li><a class="tool" href="#movement"><b>Movement monitor</b><span>Tags each person in an office and labels them sitting or standing, and walking, working, writing or idle.</span><span class="gives">Timestamped rows per person for ML training</span><span class="needs">Camera and microphone, model download</span></a></li>
+        <li><a class="tool" href="#objects"><b>Object tracker</b><span>Finds everyday objects (people, cars, bags, animals and 70 more kinds) and follows each one with its own ID and trail.</span><span class="gives">Live counts per kind, a CSV of every object seen</span><span class="needs">Camera or video, model download</span></a></li>
         <li><a class="tool" href="#signs"><b>Hand signs</b><span>Reads built-in gestures and signs you train yourself, and types with them.</span><span class="gives">Typed text, your sign dataset</span><span class="needs">Camera, model download</span></a></li>
         <li><a class="tool" href="#emotions"><b>Emotions</b><span>Scores seven facial expressions live, for up to four faces.</span><span class="gives">Expression levels, a timeline</span><span class="needs">Camera, model download</span></a></li>
         <li><a class="tool" href="#faces"><b>Face recognition</b><span>Finds people from your photo database in a live camera or a video, marks them and pulls up their record.</span><span class="gives">Sightings with both photos, records, clips, PDF reports</span><span class="needs">Camera or video, model download</span></a></li>
@@ -612,6 +613,65 @@
       </div>
     </aside>
   </main></section>
+<section id="view-objects" hidden><main class="layout">
+    <section class="stage">
+      <div class="canvas-wrap">
+        <span id="ob-tag" class="tag">OFFLINE</span>
+        <canvas id="ob-view" width="960" height="540"></canvas>
+        <div id="ob-hint" class="hint">Click “Start camera” (or load a video). Each object gets a box, an ID like “car 3” and a trail of where it went. The object model is downloaded once.</div>
+      </div>
+      <video id="ob-video" playsinline muted></video>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat in"><span class="label">In view</span><span id="ob-now" class="value">0</span></div>
+        <div class="stat room"><span class="label">Seen in total</span><span id="ob-total" class="value">0</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Source</h2>
+        <select id="ob-cameraSelect"></select>
+        <div class="row">
+          <button id="ob-btnCamera" class="primary">Start camera</button>
+          <label class="btn">Load video<input id="ob-file" type="file" accept="video/*" hidden></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>What to track</h2>
+        <label class="field">Track
+          <select id="ob-what">
+            <option value="all" selected>Everything</option>
+            <option value="people">People</option>
+            <option value="vehicles">Vehicles</option>
+            <option value="bags">Bags and suitcases</option>
+            <option value="animals">Animals</option>
+            <option value="custom">Only these…</option>
+          </select>
+        </label>
+        <label class="field" id="ob-customRow" hidden>Kinds, separated by commas<input id="ob-custom" type="text" placeholder="cell phone, laptop, bottle"></label>
+        <label class="slider">Minimum confidence <output id="ob-confOut">50%</output>
+          <input id="ob-conf" type="range" min="30" max="90" step="5" value="50">
+        </label>
+        <label class="field">Keep an object’s ID when hidden for (seconds)<input id="ob-keep" type="number" min="0" max="60" step="1" value="2"></label>
+        <label class="check"><input id="ob-trails" type="checkbox" checked> Show trails</label>
+        <label class="check"><input id="ob-mirror" type="checkbox"> Mirror image</label>
+      </div>
+
+      <div class="card">
+        <h2>By kind</h2>
+        <ul id="ob-classes" class="log"></ul>
+        <button id="ob-export">Export objects (CSV)</button>
+      </div>
+
+      <div class="card">
+        <h2>In view now</h2>
+        <ul id="ob-list" class="log"></ul>
+        <p class="note">The model knows the 80 everyday kinds of the COCO set, such as person, car, bicycle, backpack, handbag, suitcase, cell phone, laptop, bottle, cup, chair, dog and cat. Small or far-away objects are often missed.</p>
+      </div>
+    </aside>
+  </main></section>
 <section id="view-faces" hidden><main class="layout">
     <section class="stage">
       <div class="canvas-wrap">
@@ -700,7 +760,9 @@
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>
-<script src="js/router.js?v=4"></script>
+<script src="js/object-tracker-core.js?v=1"></script>
+<script src="js/object-tracker.js?v=1"></script>
+<script src="js/router.js?v=5"></script>
 <script src="js/dashboard.js?v=3"></script>
 <script src="js/multi-camera.js?v=5"></script>
 <script src="js/people-registry.js?v=4"></script>
