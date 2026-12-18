@@ -393,6 +393,28 @@ input[type="range"] { width: 100%; }
 .zn-list li.over b, .zn-list li.over div span { color: var(--out); font-weight: 700; }
 .clip-player { width: 100%; margin-top: 8px; border-radius: 6px; background: #000; }
 
+/* face recognition */
+.fr-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.fr-list li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; padding: 6px 0 6px 8px; border-left: 3px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 0.84rem; cursor: pointer; }
+.fr-list li.match { grid-template-columns: 44px 44px 1fr; border-left-color: var(--in); }
+.fr-list li:hover { background: var(--fresh); }
+.fr-list li img { width: 44px; height: 44px; object-fit: cover; border-radius: 3px; }
+.fr-list li div { display: flex; flex-direction: column; min-width: 0; }
+.fr-list li span { color: var(--ink-soft); font-size: 0.78rem; }
+.fr-list li.empty { display: block; border: 0; padding-left: 0; color: var(--ink-soft); cursor: default; }
+.fr-list li.empty:hover { background: none; }
+.fr-record { margin-top: 14px; border: 1px solid var(--rule); }
+.fr-record-head { display: flex; justify-content: space-between; align-items: center; }
+.fr-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 520px; }
+.fr-pics figure { margin: 0; }
+.fr-pics img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--rule); border-radius: 3px; background: var(--rule); }
+.fr-pics figcaption { font-size: 0.8rem; color: var(--ink-soft); margin-top: 4px; }
+.fr-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 16px; margin: 10px 0; }
+.fr-fields .wide { grid-column: 1 / -1; }
+.fr-fields dt { font-size: 0.74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+.fr-fields dd { margin: 0; white-space: pre-wrap; }
+#fr-recSightings li { cursor: pointer; }
+
 /* lip reading */
 .lr-said { font-size: 2rem; line-height: 1.1; }
 .lr-phrases li { align-items: center; }
