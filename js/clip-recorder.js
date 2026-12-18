@@ -61,9 +61,30 @@
     };
   }
 
+  // Face blur for exports: a copy of the view with each head box ([x, y, w, h] in canvas pixels)
+  // pixelated to 8x8 blocks inside an ellipse. The live view is left as it is.
+  function blurredCopy(canvas, blur, heads) {
+    const out = document.createElement('canvas'), octx = out.getContext('2d');
+    const tiny = document.createElement('canvas'); tiny.width = tiny.height = 8;
+    const tctx = tiny.getContext('2d');
+    return () => {
+      if (!blur || !blur.checked) return canvas;
+      if (out.width !== canvas.width || out.height !== canvas.height) { out.width = canvas.width; out.height = canvas.height; }
+      octx.drawImage(canvas, 0, 0);
+      for (const [x, y, w, h] of heads()) {
+        if (!(w > 1 && h > 1)) continue;
+        tctx.clearRect(0, 0, 8, 8); tctx.drawImage(canvas, x, y, w, h, 0, 0, 8, 8);
+        octx.save(); octx.beginPath(); octx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 2 * Math.PI); octx.clip();
+        octx.imageSmoothingEnabled = false; octx.drawImage(tiny, x, y, w, h); octx.restore();
+      }
+      return out;
+    };
+  }
+
   // canvas: the annotated view; ul: clip list; player: <video>; auto: checkbox to save each clip;
-  // on: checkbox to record at all; label(): prefix for file names
-  function attach({ canvas, ul, player, auto, on, name }) {
+  // on: checkbox to record at all; name: prefix for file names; blur + heads(): face blur for exports
+  function attach({ canvas, ul, player, auto, on, name, blur, heads }) {
+    const frame = blurredCopy(canvas, blur, heads || (() => []));
     const type = root.MediaRecorder && canvas.captureStream && TYPES.find(x => MediaRecorder.isTypeSupported(x));
     const clips = [];
     let core = null, stream = null;
@@ -98,11 +119,15 @@
     render();
     return {
       supported: !!type,
+      /** The view as exports should show it (faces blurred when that is on). */
+      snapshot: () => frame(),
       tick() {
         if (!type || !on.checked) { this.stop(); return; }
+        const src = frame();                               // draws the blurred copy for this frame
+        if (core && core.src !== src) this.stop();         // blur switched on or off: restart on the other canvas
         if (!core) {
-          stream = canvas.captureStream(15);
-          core = new ClipCore({ make: () => mediaRecorder(stream, type), onClip });
+          stream = src.captureStream(15);
+          core = new ClipCore({ make: () => mediaRecorder(stream, type), onClip }); core.src = src;
         }
         core.tick(now());
       },

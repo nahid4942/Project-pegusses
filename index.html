@@ -155,6 +155,7 @@
         <h2>Event clips</h2>
         <label class="check"><input id="pc-clipOn" type="checkbox" checked> Record a clip around each crowd alert</label>
         <label class="check"><input id="pc-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <label class="check"><input id="pc-blur" type="checkbox"> Blur faces in clips and reports</label>
         <ul id="pc-clips" class="log"><li class="empty">No clips yet</li></ul>
         <video id="pc-clipPlayer" class="clip-player" controls playsinline hidden></video>
         <p class="note">Each clip has about 5 to 10 seconds before the alert and 5 seconds after, as shown on screen. Alerts close together go into one clip. The page keeps the last 20; press Save to keep one. In the desktop app clips save to Documents\peguses.</p>
@@ -579,6 +580,7 @@
         <h2>Event clips</h2>
         <label class="check"><input id="mv-clipOn" type="checkbox" checked> Record a clip around each fall or bag alert</label>
         <label class="check"><input id="mv-clipAuto" type="checkbox"> Save each clip automatically</label>
+        <label class="check"><input id="mv-blur" type="checkbox"> Blur faces in clips and reports</label>
         <ul id="mv-clips" class="log"><li class="empty">No clips yet</li></ul>
         <video id="mv-clipPlayer" class="clip-player" controls playsinline hidden></video>
         <p class="note">Each clip has about 5 to 10 seconds before the alert and 5 seconds after, as shown on screen. Alerts close together go into one clip. The page keeps the last 20; press Save to keep one. In the desktop app clips save to Documents\peguses.</p>
@@ -610,9 +612,9 @@
   </main></section>
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/zones-core.js?v=1"></script>
-<script src="js/clip-recorder.js?v=1"></script>
+<script src="js/clip-recorder.js?v=2"></script>
 <script src="js/report-export.js?v=1"></script>
-<script src="js/people-counter.js?v=7"></script>
+<script src="js/people-counter.js?v=8"></script>
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>
@@ -623,10 +625,10 @@
 <script src="js/bag-counter.js?v=3"></script>
 <script src="js/left-object-core.js?v=1"></script>
 <script src="js/reid-core.js?v=1"></script>
-<script src="js/movement-core.js?v=8"></script>
+<script src="js/movement-core.js?v=9"></script>
 <script src="js/movement-analytics.js?v=5"></script>
-<script src="js/movement-monitor.js?v=10"></script>
-<script src="js/movement-report.js?v=6"></script>
+<script src="js/movement-monitor.js?v=11"></script>
+<script src="js/movement-report.js?v=7"></script>
 <script src="js/hero.js?v=3"></script>
 </body>
 </html>

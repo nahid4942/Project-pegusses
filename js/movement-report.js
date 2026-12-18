@@ -157,7 +157,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  $('an-run').onclick = () => run(MM.samples(), 'this session', MM.view);
+  $('an-run').onclick = () => run(MM.samples(), 'this session', MM.exportView());
   $('an-file').onchange = async e => {
     const files = [...e.target.files]; e.target.value = '';
     if (!files.length) return;
@@ -166,5 +166,5 @@
   };
   $('an-export').onclick = exportCsv;
   ['an-sit', 'an-idle'].forEach(id => { $(id).onchange = () => { if (last) run(...last); }; });
-  window.addEventListener('peguses:movement-ended', () => { if (MM.samples().length) run(MM.samples(), 'this session', MM.view); });
+  window.addEventListener('peguses:movement-ended', () => { if (MM.samples().length) run(MM.samples(), 'this session', MM.exportView()); });
 })();

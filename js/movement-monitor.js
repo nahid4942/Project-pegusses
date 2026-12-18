@@ -269,7 +269,11 @@
   };
 
   // ---- event clips: a short video around each fall or bag alert (js/clip-recorder.js)
-  const clips = window.PegusesClips.attach({ canvas, ul: $('mv-clips'), player: $('mv-clipPlayer'), auto: $('mv-clipAuto'), on: $('mv-clipOn'), name: 'movement' });
+  const clips = window.PegusesClips.attach({ canvas, ul: $('mv-clips'), player: $('mv-clipPlayer'), auto: $('mv-clipAuto'), on: $('mv-clipOn'), name: 'movement',
+    blur: $('mv-blur'), heads: () => people.map(p => {
+      const b = M.headBox(p.pts, canvas.width, canvas.height);
+      return b && $('mv-mirror').checked ? [canvas.width - b[0] - b[2], b[1], b[2], b[3]] : b;
+    }).filter(Boolean) });
 
   // ---- unattended bags: still new objects with nobody near (js/left-object-core.js)
   const BAG_W = 160;
@@ -419,7 +423,7 @@
   window.addEventListener('peguses:leave', e => { if (e.detail === 'movement' && running) stopSource(); });
 
   // for the session analysis panel (movement-report.js)
-  window.MovementMonitor = { samples: () => log, view: canvas, colors: COLORS, mirrored: () => $('mv-mirror').checked, falls: () => fallLog, bags: () => bagLog };
+  window.MovementMonitor = { samples: () => log, view: canvas, exportView: () => clips.snapshot(), colors: COLORS, mirrored: () => $('mv-mirror').checked, falls: () => fallLog, bags: () => bagLog };
 
   renderUI(true); listCameras(); loop();
 })();

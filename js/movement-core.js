@@ -184,6 +184,23 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
     }
   }
 
+  /** Head box [x, y, w, h] in pixels of a W x H picture, from the face points, or above the
+   * shoulders when the face is hidden (for blurring faces). null when neither is in view. */
+  function headBox(pts, W, H) {
+    const px = p => [p[0] * W, p[1] * H];
+    const face = pts.slice(0, 11).filter(seen).map(px);
+    const shW = seen(pts[L.lSh]) && seen(pts[L.rSh]) ? dist(px(pts[L.lSh]), px(pts[L.rSh])) : 0;
+    if (face.length) {
+      const xs = face.map(p => p[0]), ys = face.map(p => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const s = Math.max((Math.max(...xs) - Math.min(...xs)) * 1.8, shW * 0.8, 12);
+      return [cx - s / 2, cy - s * 0.6, s, s * 1.25];
+    }
+    if (!shW) return null;
+    const m = mid(px(pts[L.lSh]), px(pts[L.rSh]));
+    return [m[0] - shW * 0.5, m[1] - shW * 1.2, shW, shW * 1.2];
+  }
+
   // ------------------------------------------------------------------ falls
   /** Torso angle from vertical in degrees (0 upright, 90 lying). null when shoulders or hips are hidden. */
   function torsoTilt(pts) {
@@ -264,7 +281,7 @@ const seen = p => p && (p[2] === undefined || p[2] >= VIS) && p[0] >= 0 && p[0] 
     return v.join(',');
   }
 
-  const api = { seen, ACTIVITIES, POSTURES, L, features, classify, thighVertical, headDown, spread, anchor, bbox, PersonTracker, FallDetector, torsoTilt, csvHeader, csvRow, BASE_COLS, LM_COLS };
+  const api = { seen, ACTIVITIES, POSTURES, L, features, classify, thighVertical, headDown, spread, anchor, bbox, headBox, PersonTracker, FallDetector, torsoTilt, csvHeader, csvRow, BASE_COLS, LM_COLS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.MovementCore = api;
 })();

@@ -322,7 +322,7 @@ if (typeof document !== 'undefined') {
   let PW = PROC_W, PH = 90;
   let heat = null, heatMax = 1;
   let floorHeat = new Float32Array(G * G), floorMax = 1;
-  let stream = null, running = false, clips = null;
+  let stream = null, running = false, clips = null, lastTracks = [], lastMask = null;
   let isFile = false, analyzing = false, fileUrl = null, fileName = '', seeking = false;
   let frameNo = 0, lastFpsT = performance.now(), fpsFrames = 0, fps = 0;
   let mode = null;                 // null | 'line' | 'surface' (what the next clicks do)
@@ -983,6 +983,7 @@ if (typeof document !== 'undefined') {
     let dets = res.dets;
     if (hasSurface && $('ignoreOutside').checked) dets = dets.filter(d => surface.inside(d.pt));
     const tracks = tracker.update(dets, PH);
+    lastTracks = tracks; lastMask = res.mask;
     frameNo++;
     if (window.PegusesPeople) PegusesPeople.update(1, tracks, frameNo, canvas, isFile ? fmtTime(video.currentTime) : new Date().toLocaleTimeString());
 
@@ -1716,7 +1717,7 @@ if (typeof document !== 'undefined') {
     try {
       const where = await window.PegusesReport.pdf('peguses-people-report', 'People counter report', [
         { heading: 'Summary', kv: d.kv },
-        { heading: 'View', image: running && canvas.width ? canvas.toDataURL('image/jpeg', 0.85) : null },
+        { heading: 'View', image: running && canvas.width ? clips.snapshot().toDataURL('image/jpeg', 0.85) : null },
         { heading: 'Zones', table: d.zones },
         { heading: 'Door events', table: last200(d.events), note: d.events.length > 201 ? `Last 200 of ${d.events.length - 1}; the Excel report has all.` : '' },
         { heading: 'Zone events', table: last200(d.zoneEvents), note: d.zoneEvents.length > 201 ? `Last 200 of ${d.zoneEvents.length - 1}; the Excel report has all.` : '' },
@@ -1734,7 +1735,25 @@ if (typeof document !== 'undefined') {
 
   zm.setZones(znDefs);
   znRender();
-  clips = window.PegusesClips.attach({ canvas, ul: $('pc-clips'), player: $('pc-clipPlayer'), auto: $('pc-clipAuto'), on: $('pc-clipOn'), name: 'people' });
+  // heads for face blur: people are seen only as moving shapes here, so blur a band along the top
+  // edge of each shape, column by column. That finds every head in a group walking together too.
+  function headBands() {
+    if (!lastMask) return [];
+    const k = canvas.width / PW, out = [], STEP = 3;
+    for (const t of lastTracks) {
+      const [bx, by, bw, bh] = t.box.map(Math.round), hh = Math.max(3, Math.min(bh, bw * 1.5) * 0.3);
+      if (bh > bw * 1.3) out.push([(bx - 1) * k, (by - hh * 0.3) * k, (bw + 2) * k, hh * 1.3 * k]);   // one person: top of the box
+      for (let x = Math.max(0, bx); x < Math.min(PW, bx + bw); x += STEP) {
+        let top = -1;
+        for (let y = Math.max(0, by); y < Math.min(PH, by + bh) && top < 0; y++)
+          for (let dx = 0; dx < STEP && x + dx < PW; dx++) if (lastMask[y * PW + x + dx]) { top = y; break; }
+        if (top >= 0) out.push([(x - 1) * k, (top - hh * 0.3) * k, (STEP + 2) * k, hh * 1.3 * k]);
+      }
+    }
+    return out;
+  }
+  clips = window.PegusesClips.attach({ canvas, ul: $('pc-clips'), player: $('pc-clipPlayer'), auto: $('pc-clipAuto'), on: $('pc-clipOn'), name: 'people',
+    blur: $('pc-blur'), heads: headBands });
 
   window.addEventListener('peguses:leave', e => {
     if (e.detail === 'people') { analyzing = false; stopStream(); video.pause(); video.srcObject = null; running = false; isFile = false; $('videoCard').hidden = true; }
