@@ -80,7 +80,19 @@
         <div class="row">
           <button id="startCam" class="primary">Start camera</button>
           <label class="btn">Load video<input id="fileInput" type="file" accept="video/*" hidden></label>
+          <label class="btn">Analyze a folder<input id="batchInput" type="file" webkitdirectory multiple hidden></label>
         </div>
+      </div>
+
+      <div class="card" id="batchCard" hidden>
+        <h2>Folder analysis</h2>
+        <p id="bt-now" class="note"></p>
+        <ul id="bt-list" class="log"></ul>
+        <div class="row">
+          <button id="bt-stop">Stop</button>
+          <button id="bt-csv">Download summary (CSV)</button>
+        </div>
+        <p class="note">Each video is analysed with the door line, zones and analysis rate set now. The summary downloads when the folder is done; in the desktop app it goes to Documents\peguses.</p>
       </div>
 
       <div class="card" id="videoCard" hidden>
@@ -597,7 +609,7 @@
 <div id="sheet" class="sheet" hidden><div class="sheet-box"><h2 id="sheetTitle"></h2><textarea id="sheetText" rows="10" readonly></textarea><div class="row"><button id="sheetCopy" class="primary">Copy</button><button id="sheetClose">Close</button></div></div></div>
 <script src="js/zones-core.js?v=1"></script>
 <script src="js/clip-recorder.js?v=1"></script>
-<script src="js/people-counter.js?v=5"></script>
+<script src="js/people-counter.js?v=6"></script>
 <script src="js/signs-core.js?v=3"></script>
 <script src="js/hand-signs.js?v=3"></script>
 <script src="js/emotions.js?v=3"></script>

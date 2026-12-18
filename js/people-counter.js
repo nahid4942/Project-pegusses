@@ -407,7 +407,7 @@ if (typeof document !== 'undefined') {
     }
   }
 
-  function loadVideoFile(file) {
+  function loadVideoFile(file, autoplay = true) {
     stopStream();
     analyzing = false;
     video.srcObject = null;
@@ -423,7 +423,7 @@ if (typeof document !== 'undefined') {
     $('videoCard').hidden = false;
     $('vc-analyze').textContent = 'Analyze whole video';
     $('vc-prog').style.width = '0%';
-    video.play().then(() => setStatus('Playing ' + file.name)).catch(e => setStatus(e.message, true));
+    if (autoplay) video.play().then(() => setStatus('Playing ' + file.name)).catch(e => setStatus(e.message, true));
   }
 
   // ---- video file controls ----------------------------------------------
@@ -469,7 +469,7 @@ if (typeof document !== 'undefined') {
   async function analyzeVideo() {
     if (analyzing) { analyzing = false; return; }          // second press = stop
     const dur = video.duration;
-    if (!isFile || !dur || !isFinite(dur) || !running) { setStatus('Load a video file first.', true); return; }
+    if (!isFile || !dur || !isFinite(dur) || !running) { setStatus('Load a video file first.', true); return null; }
     const step = 1 / +$('vc-rate').value;
     video.pause();
     video.loop = false;
@@ -508,7 +508,63 @@ if (typeof document !== 'undefined') {
       ? `Analysis complete (${n} frames in ${secs}s) — IN ${counter.in}, OUT ${counter.out}, still in room ${Math.max(0, counter.in - counter.out)}${attnSummary()}`
       : `Analysis stopped at ${fmtTime(video.currentTime)} — IN ${counter.in}, OUT ${counter.out}`);
     updateVideoUI();
+    return { finished, frames: n };
   }
+
+  // ---- folder analysis: Analyze each video in turn, one summary row per file
+  const VIDEO_EXT = /\.(mp4|webm|mov|mkv|avi|m4v|ogv|3gp)$/i;
+  let batch = null;
+  async function runBatch(list) {
+    const files = [...list].filter(f => f.type.startsWith('video/') || VIDEO_EXT.test(f.name))
+      .sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+    if (!files.length) { setStatus('No video files in that folder.', true); return; }
+    if (batch && batch.running) { setStatus('A folder is already being analysed.', true); return; }
+    batch = { rows: [], stop: false, running: true, started: new Date() };
+    $('batchCard').hidden = false; $('bt-stop').hidden = false; renderBatch();
+    for (let i = 0; i < files.length && !batch.stop; i++) {
+      const f = files[i], name = f.webkitRelativePath || f.name;
+      $('bt-now').textContent = `Video ${i + 1} of ${files.length}: ${name}`;
+      const opened = await new Promise(res => {
+        const on = e => { video.removeEventListener('loadedmetadata', on); video.removeEventListener('error', on); res(e.type === 'loadedmetadata'); };
+        video.addEventListener('loadedmetadata', on); video.addEventListener('error', on);
+        loadVideoFile(f, false);
+      });
+      const r = opened ? await analyzeVideo() : null;
+      batch.rows.push(r ? { file: name, dur: video.duration, frames: r.frames, done: r.finished, in: counter.in, out: counter.out, zones: zm.stats(znNow()) }
+        : { file: name, error: 'could not open' });
+      renderBatch();
+    }
+    batch.running = false; $('bt-stop').hidden = true;
+    $('bt-now').textContent = `${batch.stop ? 'Stopped after' : 'Done:'} ${batch.rows.length} of ${files.length} videos`;
+    if (batch.rows.length) downloadBatch();
+  }
+  function renderBatch() {
+    $('bt-list').innerHTML = batch.rows.slice().reverse().map(r => r.error
+      ? `<li class="out"><b>${esc(r.file)}</b><span>${r.error}</span></li>`
+      : `<li class="in"><b>${esc(r.file)}</b><span>${fmtTime(r.dur)} · IN ${r.in} · OUT ${r.out}${r.done ? '' : ' · stopped early'}</span></li>`).join('')
+      || '<li class="empty">Starting…</li>';
+  }
+  function batchCsv() {
+    const zones = znDefs.map(z => z.name);
+    const head = ['file', 'duration_s', 'frames_analysed', 'finished', 'in', 'out', 'still_inside', 'error']
+      .concat(...zones.map(z => ['entries', 'exits', 'peak', 'avg_stay_s'].map(k => csvCell(`${z} ${k}`))));
+    return [head.join(','), ...batch.rows.map(r => {
+      if (r.error) return [csvCell(r.file), '', '', '', '', '', '', r.error].concat(zones.flatMap(() => ['', '', '', ''])).join(',');
+      const zs = zones.flatMap(n => { const s = r.zones.find(x => x.name === n); return s ? [s.entries, s.exits, s.peak, s.avgStay.toFixed(1)] : ['', '', '', '']; });
+      return [csvCell(r.file), r.dur.toFixed(1), r.frames, r.done ? 'yes' : 'no', r.in, r.out, Math.max(0, r.in - r.out), ''].concat(zs).join(',');
+    })].join('\n');
+  }
+  function downloadBatch() {
+    const d = batch.started, pad = x => String(x).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([batchCsv()], { type: 'text/csv' }));
+    a.download = `peguses-folder-summary_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  $('batchInput').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; runBatch(fs); };
+  $('bt-stop').onclick = () => { if (batch) { batch.stop = true; analyzing = false; } };
+  $('bt-csv').onclick = () => { if (batch && batch.rows.length) downloadBatch(); else setStatus('No videos analysed yet.', true); };
 
   ['timeupdate', 'play', 'pause', 'ended', 'durationchange'].forEach(ev => video.addEventListener(ev, updateVideoUI));
   video.addEventListener('ended', () => {
