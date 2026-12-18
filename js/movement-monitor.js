@@ -93,7 +93,7 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
     video.pause(); video.srcObject = null; video.removeAttribute('src');
-    stopAudio(); tracker.reset(); falls.reset();
+    stopAudio(); tracker.reset(); falls.reset(); leftObj = null;
     running = false; people = []; lastVideoTime = -1;
     $('mv-btnCamera').textContent = 'Start camera';
     $('mv-tag').className = 'tag'; $('mv-tag').textContent = 'OFFLINE';
@@ -103,6 +103,7 @@
   }
   function started(src) {
     source = src; running = true; log = []; fallLog.length = 0; $('mv-falls').innerHTML = '<li class="empty">No falls detected</li>';
+    bagLog.length = 0; renderBags();
     $('mv-tag').className = 'tag on'; $('mv-tag').textContent = src === 'camera' ? 'LIVE' : 'VIDEO';
     $('mv-hint').classList.add('hidden');
     ensurePose();
@@ -232,8 +233,8 @@
   // ---- fall alerts
   const FALL_COLOR = '#f85149';
   let alarmCtx = null;
-  function alarm() {
-    if (!$('mv-fallSound').checked) return;
+  function alarm(force) {
+    if (!force && !$('mv-fallSound').checked) return;
     try {
       alarmCtx = alarmCtx || new (window.AudioContext || window.webkitAudioContext)();
       alarmCtx.resume().catch(() => {});   // starts suspended when made outside a click
@@ -261,6 +262,69 @@
     window.PegusesShare.show('Falls (CSV)', rows.join('\n'));
   };
 
+  // ---- unattended bags: still new objects with nobody near (js/left-object-core.js)
+  const BAG_W = 160;
+  const bagCv = document.createElement('canvas'), bagCtx = bagCv.getContext('2d', { willReadFrequently: true });
+  let leftObj = null, bagGray = null, bagRender = 0;
+  const bagLog = [];
+  function bagTick(t) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    const bh = Math.round(BAG_W * vh / vw);
+    if (!leftObj || leftObj.h !== bh) {
+      bagCv.width = BAG_W; bagCv.height = bh; bagGray = new Float32Array(BAG_W * bh);
+      leftObj = new window.PegusesLeftObject.LeftObjectDetector(BAG_W, bh);
+    }
+    leftObj.alertSec = Math.max(5, +$('mv-bagSec').value || 30);
+    bagCtx.drawImage(video, 0, 0, BAG_W, bh);
+    const d = bagCtx.getImageData(0, 0, BAG_W, bh).data;
+    for (let i = 0, j = 0; i < bagGray.length; i++, j += 4) bagGray[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    const evs = leftObj.process(bagGray, t, people.map(p => p.box));
+    evs.forEach(e => {
+      bagLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id: e.id, type: e.type });
+      if (e.type === 'unattended') {
+        if ($('mv-bagSound').checked) alarm(true);
+        setStatus(`Unattended bag ${e.id} at ${clock()}`, true);
+      }
+    });
+    if (evs.length || performance.now() - bagRender > 1000) renderBags();
+  }
+  const BAG_TEXT = { unattended: 'Left alone', attended: 'Someone back', removed: 'Taken away', fine: 'Marked fine' };
+  function renderBags() {
+    bagRender = performance.now();
+    const ul = $('mv-bags'), live = leftObj ? leftObj.objects.filter(o => o.alerted) : [];
+    const rows = live.map(o => `<li class="out"><b>${o.id} alone</b><span>${fmt(leftObj.lastT - o.aloneSince)}</span><button class="small" data-bag="${o.id}">It’s fine</button></li>`)
+      .concat(bagLog.slice(-30).reverse().map(b => `<li class="${b.type === 'unattended' ? 'out' : 'in'}"><b>${BAG_TEXT[b.type]}</b><span>${b.id}</span><span>${b.time}</span></li>`));
+    ul.innerHTML = rows.length ? rows.join('') : '<li class="empty">No unattended bags</li>';
+  }
+  $('mv-bags').addEventListener('click', e => {
+    const id = e.target.dataset && e.target.dataset.bag;
+    if (!id || !leftObj) return;
+    leftObj.absorb(id);
+    bagLog.push({ time: clock(), iso: new Date().toISOString(), source, videoTime: source === 'video' ? video.currentTime : null, id, type: 'fine' });
+    renderBags();
+  });
+  $('mv-bagExport').onclick = () => {
+    if (!bagLog.length) { setStatus('No bag alerts to export yet.', true); return; }
+    const rows = ['timestamp_iso,source,video_time_s,object_id,event',
+      ...bagLog.map(b => [b.iso, b.source, b.videoTime === null ? '' : b.videoTime.toFixed(2), b.id, b.type].join(','))];
+    window.PegusesShare.show('Unattended bag alerts (CSV)', rows.join('\n'));
+  };
+  function drawBags(X, Y, mir) {
+    if (!leftObj) return;
+    ctx.font = 'bold 14px system-ui, sans-serif'; ctx.lineWidth = 3;
+    leftObj.objects.forEach(o => {
+      if (!o.id) return;                                   // not alone long enough to show yet
+      const [bx, by, bw, bh] = o.box, x0 = Math.min(X(bx), X(bx + bw)), w = Math.abs(X(bx + bw) - X(bx));
+      const col = o.alerted ? '#f85149' : '#d29922';
+      ctx.strokeStyle = col; ctx.setLineDash(o.alerted ? [] : [6, 4]);
+      ctx.strokeRect(x0, Y(by), w, Y(by + bh) - Y(by)); ctx.setLineDash([]);
+      const label = o.alerted ? `${o.id} UNATTENDED` : `${o.id} alone ${fmt(leftObj.lastT - o.aloneSince)}`;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x0, Y(by) - 20, ctx.measureText(label).width + 8, 18);
+      ctx.fillStyle = col; ctx.fillText(label, x0 + 4, Y(by) - 6);
+    });
+  }
+
   // ---- drawing
   function draw() {
     const w = canvas.width, h = canvas.height, mir = $('mv-mirror').checked;
@@ -269,6 +333,7 @@
     ctx.drawImage(video, 0, 0, w, h);
     ctx.restore();
     const X = x => (mir ? 1 - x : x) * w, Y = y => y * h;
+    drawBags(X, Y, mir);
     people.forEach(p => {
       const l = shown(p), col = p.fallen ? FALL_COLOR : COLORS[l.activity], q = p.pts;
       if ($('mv-skeleton').checked) {
@@ -306,6 +371,7 @@
         people = tracker.update(poses, t, sens);
         if ($('mv-fallOn').checked) onFalls(falls.update(people, t));
         else { falls.reset(); people.forEach(p => { p.fallen = false; }); }   // nothing carried over to when it's back on
+        if ($('mv-bagOn').checked) bagTick(t); else leftObj = null;
       } catch (e) { people = []; setStatus('Pose tracking error: ' + e.message, true); }
     }
     if (source === 'camera' || !video.paused) sample(now);   // no rows for a paused or finished video

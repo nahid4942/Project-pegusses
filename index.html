@@ -533,6 +533,16 @@
         <p class="note">Wrong label? Pick the right one for that person. It stays until you set it back to auto, shows a ✎ on the video, and is saved in the CSV’s posture_manual and activity_manual columns, alongside the rule labels.</p>
       </div>
 
+      <div class="card" id="mv-bagCard">
+        <h2>Unattended bags</h2>
+        <label class="check"><input id="mv-bagOn" type="checkbox" checked> Watch for bags left alone</label>
+        <label class="field">Alert after (seconds alone)<input id="mv-bagSec" type="number" min="5" max="3600" step="5" value="30"></label>
+        <label class="check"><input id="mv-bagSound" type="checkbox" checked> Sound an alarm</label>
+        <ul id="mv-bags" class="log"><li class="empty">No unattended bags</li></ul>
+        <button id="mv-bagExport">Export bag alerts (CSV)</button>
+        <p class="note">Anything new that is put down and stays still counts as a bag. It turns red once nobody has been near it for the time above. Press “It’s fine” to make an object part of the scene. Keep the camera still: moving it restarts the learning.</p>
+      </div>
+
       <div class="card" id="mv-fallCard">
         <h2>Fall alerts</h2>
         <label class="check"><input id="mv-fallOn" type="checkbox" checked> Watch for falls</label>
@@ -576,9 +586,10 @@
 <script src="js/multi-camera.js?v=3"></script>
 <script src="js/people-registry.js?v=3"></script>
 <script src="js/bag-counter.js?v=3"></script>
-<script src="js/movement-core.js?v=6"></script>
+<script src="js/left-object-core.js?v=1"></script>
+<script src="js/movement-core.js?v=7"></script>
 <script src="js/movement-analytics.js?v=5"></script>
-<script src="js/movement-monitor.js?v=6"></script>
+<script src="js/movement-monitor.js?v=7"></script>
 <script src="js/movement-report.js?v=5"></script>
 <script src="js/hero.js?v=3"></script>
 </body>
