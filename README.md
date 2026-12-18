@@ -1,6 +1,6 @@
 # peguses
 
-**Computer vision that runs in your browser: count people, count bags on a conveyor line, read hand signs, read emotions and log office movement for ML datasets. No backend, no build step, no uploads.**
+**Computer vision that runs in your browser: count people, count bags on a conveyor line, read hand signs, read emotions, log office movement and track everyday objects for ML datasets. No backend, no build step, no uploads.**
 
 peguses is a set of camera tools written in plain HTML, CSS and JavaScript. Video is processed on your device and is never sent to a server.
 
@@ -17,6 +17,7 @@ The interface is styled like a measuring instrument: light panels around dark ca
 | Hand signs | `#signs` | Yes, MediaPipe hand landmarker |
 | Emotions | `#emotions` | Yes, MediaPipe face landmarker |
 | Movement monitor | `#movement` | Yes, MediaPipe pose landmarker |
+| Object tracker | `#objects` | Yes, MediaPipe object detector (EfficientDet-Lite0) |
 
 ### 1. People counter
 Counts people walking through a doorway or past a line, from a camera or a video file.
@@ -70,9 +71,18 @@ Watches an office space with one camera and a microphone and records what each p
 
 The rule labels are **weak labels**: correct them with manual labels, or check them, before using them as training targets. Tell people in the space that they are being recorded and get their consent.
 
+### 6. Object tracker
+Finds everyday objects in a camera or video and follows each one with its own ID.
+
+- MediaPipe object detector with EfficientDet-Lite0, which knows the 80 COCO kinds (person, car, bus, bicycle, backpack, handbag, suitcase, cell phone, laptop, bottle, dog and more).
+- Each object gets an ID per kind (`car 1`, `car 2`, `person 1`) and a **trail** of where it went. IDs are matched frame to frame by box overlap within the same kind, and an object keeps its ID while hidden for a time you set (2 s by default).
+- **What to track:** everything, people, vehicles, bags, animals, or your own comma-separated list of kinds; plus a minimum confidence.
+- Live counts per kind (in view now and seen in total), a list of objects in view with their time in view, and **Export objects (CSV)**: one row per object with first and last seen time, seconds in view and best confidence.
+- Small or far-away objects are often missed, and people crossing close together can swap IDs.
+
 ## Windows desktop app
 
-The same tools as a desktop app, for Windows. It needs no browser and no internet: MediaPipe and the three models are bundled, the camera works without a permission prompt each time, and CSV downloads go straight to `Documents\peguses` without a save dialog (File → Open saved CSVs folder). Closing the window with unsaved rows asks first.
+The same tools as a desktop app, for Windows. It needs no browser and no internet: MediaPipe and its four models are bundled, the camera works without a permission prompt each time, and CSV downloads go straight to `Documents\peguses` without a save dialog (File → Open saved CSVs folder). Closing the window with unsaved rows asks first.
 
 **Download:** every push builds the installer on GitHub Actions. Open the latest *Windows desktop app* run under the repository's Actions tab and download `peguses-windows`. It holds a setup `.exe`, which adds a desktop and Start menu shortcut, and a portable `.exe` that runs without installing (no shortcut). The app is not code-signed, so Windows SmartScreen shows a warning the first time: choose *More info → Run anyway*.
 
@@ -105,7 +115,7 @@ Then open http://localhost:8000. Any static server works (`npx serve`, VS Code L
 
 To publish, host the folder on GitHub Pages or any HTTPS static host. No build step is needed.
 
-**Internet access:** the hand-signs, emotions, movement-monitor and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
+**Internet access:** the hand-signs, emotions, movement-monitor, object-tracker and poster-attention features load MediaPipe Tasks Vision 1.2.3 from jsDelivr and the model files from Google Cloud Storage the first time they start. The people counter and the bag counter work offline.
 
 **Browser:** a recent Chrome, Edge, Firefox or Safari with `getUserMedia` and Canvas 2D. A webcam, or a recorded video file, is required.
 

@@ -6,6 +6,7 @@ const MODELS = [
   'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
   'face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+  'object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',
 ];
 (async () => {
   for (const m of MODELS) {
