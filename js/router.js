@@ -1,5 +1,5 @@
 (function () {
-  var VIEWS = ['home', 'people', 'bags', 'signs', 'emotions', 'movement'], current = null;
+  var VIEWS = ['home', 'people', 'bags', 'signs', 'emotions', 'movement', 'objects'], current = null;
   function route() {
     var h = (location.hash || '').slice(1), v = VIEWS.indexOf(h) >= 0 ? h : 'home';
     if (current && current !== v) window.dispatchEvent(new CustomEvent('peguses:leave', { detail: current }));
