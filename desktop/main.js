@@ -103,6 +103,7 @@ app.whenReady().then(() => {
   });
 
   const win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'peguses', autoHideMenuBar: true,
+    icon: path.join(ROOT, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, sandbox: true } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); shell.openExternal(url); } });
@@ -117,5 +118,12 @@ app.whenReady().then(() => {
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'toggleDevTools' }] },
   ]));
   win.loadURL('app://peguses/index.html#home');
+
+  // Updates: the installed app checks GitHub Releases on start, downloads a newer version in the
+  // background and installs it when the app closes. The portable exe can't update itself.
+  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+    const { autoUpdater } = require('electron-updater');
+    autoUpdater.checkForUpdatesAndNotify().catch(() => { /* offline or no release yet */ });
+  }
 });
 app.on('window-all-closed', () => app.quit());

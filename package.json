@@ -9,7 +9,8 @@
     "start": "electron .",
     "models": "node desktop/fetch-models.js",
     "test": "node --test tests/*.test.js",
-    "dist:win": "npm run models && electron-builder --win --publish never"
+    "dist:win": "npm run models && electron-builder --win --publish never",
+    "release:win": "npm run models && electron-builder --win --publish always"
   },
   "build": {
     "appId": "io.github.nahid4942.peguses",
@@ -22,7 +23,8 @@
       "desktop/vendor/**",
       "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs",
       "node_modules/@mediapipe/tasks-vision/wasm/**",
-      "node_modules/ffmpeg-static/**"
+      "node_modules/ffmpeg-static/**",
+      "build/icon.png"
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**"
@@ -34,7 +36,8 @@
       "target": [
         "nsis",
         "portable"
-      ]
+      ],
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -45,10 +48,19 @@
     },
     "portable": {
       "artifactName": "peguses-${version}-portable.exe"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nahid4942",
+        "repo": "Project-pegusses",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",
+    "electron-updater": "^6.8.11",
     "ffmpeg-static": "^5.3.0"
   },
   "devDependencies": {
